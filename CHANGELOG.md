@@ -14,6 +14,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restoring from a file shows what is in it and asks before replacing anything
 - Tailwind CSS is no longer used
 
+### Security
+- Verification and reset codes allow 5 tries in 15 minutes. Before, there was no limit
+- Reset emails only go to the address on the account
+- Changing or resetting a password logs out every other device
+- Sessions get a new ID at log in, and the 1-hour timeout is checked on every request
+- Limits on how many code emails can be requested
+- Sign-up no longer reveals whether an email has an account
+- Outside scripts are pinned to exact versions
+- The app stops if `HABIT_ENCRYPTION_KEY` is missing, instead of using a default
+- Saving and importing check names, colors and dates, and allow 25,000 ticked days instead of 5,000
+
 ### Fixed
 - Analytics loaded before anyone accepted it. It is now opt-in, and the banner also appears in the app
 - Restoring a backup that contained ticked days always failed

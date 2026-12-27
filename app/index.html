@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- Only these places may supply scripts, styles or data -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com/react@18.3.1/ https://unpkg.com/react-dom@18.3.1/ https://unpkg.com/@babel/standalone@8.1.9/ https://cdnjs.cloudflare.com/ajax/libs/PapaParse/ https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloud.umami.is https://gateway.umami.is; font-src 'self'; object-src 'none'; form-action 'self'; base-uri 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ChainOfDots Habit Tracker</title>
     <meta name="theme-color" content="#fafaff">
@@ -24,10 +26,12 @@
          END OF COOKIE CONSENT SECTION
          ═══════════════════════════════════════════════════════════════════════ -->
 
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <!-- Fixed versions with fingerprints: the browser refuses the file if it ever changes.
+         To update one, change the version and its integrity value together. -->
+    <script crossorigin="anonymous" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+    <script crossorigin="anonymous" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+    <script crossorigin="anonymous" integrity="sha384-5zTwgcsw1Dxbsbh3fMxXlVdHDNnuN1M0tr+UPPKrNbjRvcPfmphW6lq1H1De71uk" src="https://unpkg.com/@babel/standalone@8.1.9/babel.min.js"></script>
+    <script crossorigin="anonymous" integrity="sha384-6kRQDsV2kVYRSENnw7WnekWKCx8/Lmv7rFKpDuR2AoIbjlBShlYcs3x0QlE3kuRh" src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
     <link rel="stylesheet" href="tracker.css">
     <style>
         body {
@@ -340,7 +344,7 @@
 
                         if (data.success) {
                             // User is now logged in
-                            onLogin(data.user.email, csrfData.csrf_token);
+                            onLogin(data.user.email, data.csrf_token);
                         } else {
                             setError(data.error);
                         }
@@ -360,7 +364,7 @@
                         const data = await response.json();
 
                         if (data.success) {
-                            onLogin(data.user.email, csrfData.csrf_token);
+                            onLogin(data.user.email, data.csrf_token);
                         } else {
                             setError(data.error);
                         }
@@ -379,7 +383,7 @@
             const screen = {
                 'login': { title: 'Welcome back', intro: 'Log in to keep your chain going.', action: 'Log in', busy: 'Logging in…' },
                 'signup': { title: 'Start your first chain', intro: 'Free, open source, and no ads.', action: 'Send my code', busy: 'Sending…', step: 1, of: 2 },
-                'verify': { title: 'Check your email', intro: <React.Fragment>We sent a 6-digit code to <strong>{email}</strong>.</React.Fragment>, action: 'Create my account', busy: 'Checking…', step: 2, of: 2 },
+                'verify': { title: 'Check your email', intro: <React.Fragment>We sent an email to <strong>{email}</strong>. Enter the 6-digit code from it.</React.Fragment>, action: 'Create my account', busy: 'Checking…', step: 2, of: 2 },
                 'reset-email': { title: 'Reset your password', intro: 'We’ll email you a code to confirm it’s you.', action: 'Send my code', busy: 'Sending…', step: 1, of: 3 },
                 'reset-code': { title: 'Check your email', intro: <React.Fragment>If there’s an account for <strong>{email}</strong>, a 6-digit code is on its way.</React.Fragment>, action: 'Check code', busy: 'Checking…', step: 2, of: 3 },
                 'reset-password': { title: 'Choose a new password', intro: 'Your code worked.', action: 'Save new password', busy: 'Saving…', step: 3, of: 3 },
@@ -1259,6 +1263,28 @@
                 };
                 document.addEventListener('visibilitychange', onHide);
                 return () => document.removeEventListener('visibilitychange', onHide);
+            }, []);
+
+            // Coming back after an hour away: ask for a new log in before anything is
+            // ticked, not after.
+            useEffect(() => {
+                const onReturn = async () => {
+                    const { habits, habitData, canSave } = latest.current;
+                    if (document.visibilityState !== 'visible' || !canSave) return;
+                    if (JSON.stringify({ habits, habitData }) !== savedBody.current) return;
+                    try {
+                        const response = await fetch('api/auth.php?action=check');
+                        const data = await response.json();
+                        if (response.ok && data.loggedIn === false) {
+                            setNotice('You were logged out to keep your account safe. Log in to carry on.');
+                            clearSession();
+                        }
+                    } catch (err) {
+                        // Offline: the next save reports it
+                    }
+                };
+                document.addEventListener('visibilitychange', onReturn);
+                return () => document.removeEventListener('visibilitychange', onReturn);
             }, []);
 
             const toggleDay = (habitId, dateStr) => {

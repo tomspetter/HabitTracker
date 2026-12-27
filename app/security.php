@@ -1,0 +1,264 @@
+<?php
+/**
+ * Shared security helpers for the API: input, CSRF, sessions and rate limits.
+ * Loaded by config.php.
+ */
+
+// ============================================================================
+// RESPONSES AND INPUT
+// ============================================================================
+
+function jsonError($message, $status = 200) {
+    http_response_code($status);
+    echo json_encode(['success' => false, 'error' => $message]);
+    exit;
+}
+
+/** Decoded JSON body, refused if it is over 1MB. */
+function readJsonInput() {
+    $limit = 1024 * 1024;
+    $raw = file_get_contents('php://input', false, null, 0, $limit + 1);
+    if (strlen($raw) > $limit) {
+        jsonError('Request payload too large', 413);
+    }
+    $input = json_decode($raw, true);
+    return is_array($input) ? $input : [];
+}
+
+/** A text field from the request. Anything that isn't text counts as missing. */
+function textInput($input, $name) {
+    return isset($input[$name]) && is_string($input[$name]) ? $input[$name] : '';
+}
+
+/**
+ * The email in the request, or an error response.
+ * Plain ASCII only: the database treats letters like "é" and "e" as equal, so a
+ * lookalike address must never get as far as a lookup.
+ */
+function requireEmail($input) {
+    $email = trim(textInput($input, 'email'));
+    if ($email === '') {
+        jsonError('Email is required');
+    }
+    if (strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        jsonError('Invalid email address');
+    }
+    return $email;
+}
+
+/** Password rules. bcrypt ignores everything after 72 bytes. */
+function requireNewPassword($password) {
+    if (strlen($password) < 8) {
+        jsonError('Password must be at least 8 characters');
+    }
+    if (strlen($password) > 72) {
+        jsonError('Password must be 72 characters or less');
+    }
+}
+
+/** Send the response now and keep running, so slow work can't be timed from outside. */
+function finishResponse() {
+    session_write_close();
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    } elseif (function_exists('litespeed_finish_request')) {
+        litespeed_finish_request();
+    }
+}
+
+// ============================================================================
+// CSRF
+// ============================================================================
+
+function csrfToken() {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function requireCsrf($input) {
+    if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], textInput($input, 'csrf_token'))) {
+        jsonError('Invalid CSRF token', 403);
+    }
+}
+
+// ============================================================================
+// SESSIONS
+// ============================================================================
+
+/** Ties a session to the current password, so changing it logs out everyone else. */
+function passwordFingerprint($passwordHash) {
+    return hash('sha256', $passwordHash);
+}
+
+/** Start a logged-in session with a new session ID and CSRF token. */
+function startUserSession($user) {
+    session_regenerate_id(true);
+    $_SESSION = [
+        'user_id' => $user['id'],
+        'user_hash' => $user['user_hash'],
+        'email' => $user['email'],
+        'password_check' => passwordFingerprint($user['password_hash']),
+        'last_activity' => time(),
+    ];
+    return csrfToken();
+}
+
+function endSession() {
+    $_SESSION = [];
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_destroy();
+    }
+}
+
+/**
+ * True while the session is logged in, was used within the last hour, and the
+ * account still exists with the same password.
+ */
+function isLoggedIn() {
+    if (!isset($_SESSION['user_id'], $_SESSION['email'])) {
+        return false;
+    }
+
+    $valid = isset($_SESSION['last_activity'], $_SESSION['password_check'])
+        && time() - $_SESSION['last_activity'] <= SESSION_TIMEOUT;
+
+    if ($valid) {
+        $stmt = getDBConnection()->prepare("SELECT password_hash FROM users WHERE id = :id");
+        $stmt->execute([':id' => $_SESSION['user_id']]);
+        $hash = $stmt->fetchColumn();
+        $valid = $hash !== false && hash_equals($_SESSION['password_check'], passwordFingerprint($hash));
+    }
+
+    if (!$valid) {
+        endSession();
+        return false;
+    }
+
+    $_SESSION['last_activity'] = time();
+    return true;
+}
+
+/** Authentication check for protected endpoints. */
+function requireLogin() {
+    if (!isLoggedIn()) {
+        jsonError('Not authenticated', 401);
+    }
+}
+
+// ============================================================================
+// RATE LIMITS
+// Counters live in the login_attempts table. Names are hashed, so the table
+// doesn't hold anyone's email or IP address.
+// ============================================================================
+
+function rateKey($name, $who) {
+    return $name . ':' . hash_hmac('sha256', strtolower($who), DB_PASS . DB_NAME);
+}
+
+/**
+ * Count one try and say whether it is allowed. Counting comes first, so sending
+ * many requests at once doesn't get around the limit.
+ */
+function allowTry($name, $who, $max, $seconds) {
+    $pdo = getDBConnection();
+    $key = rateKey($name, $who);
+
+    // An expired row starts again at 1. The limit's last try restarts the clock, so
+    // the wait is always the full time.
+    $pdo->prepare("
+        INSERT INTO login_attempts (email, attempt_count, last_attempt_at, locked_until)
+        VALUES (:key, 1, NOW(), DATE_ADD(NOW(), INTERVAL :seconds SECOND))
+        ON DUPLICATE KEY UPDATE
+            attempt_count = IF(locked_until < NOW(), 1, attempt_count + 1),
+            locked_until = IF(attempt_count IN (1, :max), DATE_ADD(NOW(), INTERVAL :seconds_again SECOND), locked_until)
+    ")->execute([':key' => $key, ':seconds' => $seconds, ':max' => $max, ':seconds_again' => $seconds]);
+
+    // SUM keeps this correct even if the table is missing its unique key.
+    $stmt = $pdo->prepare("SELECT SUM(attempt_count) FROM login_attempts WHERE email = :key AND locked_until >= NOW()");
+    $stmt->execute([':key' => $key]);
+    $allowed = (int)$stmt->fetchColumn() <= $max;
+
+    // Now and then, clear out expired rows. Not every time: it slows down busy moments.
+    if (random_int(1, 20) === 1) {
+        try {
+            $pdo->exec("DELETE FROM login_attempts WHERE locked_until < NOW()
+                OR (locked_until IS NULL AND last_attempt_at < DATE_SUB(NOW(), INTERVAL 1 DAY))");
+        } catch (PDOException $e) {
+            // Another request is busy with the table. The next cleanup gets it.
+        }
+    }
+
+    return $allowed;
+}
+
+function clearTries($name, $who) {
+    getDBConnection()->prepare("DELETE FROM login_attempts WHERE email = :key")
+        ->execute([':key' => rateKey($name, $who)]);
+}
+
+/** Limits on emails we send: per address, and per connection. */
+function requireEmailAllowance($email) {
+    $allowed = allowTry('mail-ip', $_SERVER['REMOTE_ADDR'] ?? '', 20, 900)
+        && allowTry('mail', $email, 5, 900)
+        && allowTry('mail-day', $email, 10, 86400);
+    if (!$allowed) {
+        jsonError('Too many codes requested. Try again in 15 minutes.', 429);
+    }
+}
+
+// ============================================================================
+// HABIT DATA
+// ============================================================================
+
+/** Checks habits and ticked days from the browser. Returns an error, or null if fine. */
+function habitDataProblem($habits, $habitData) {
+    if (!is_array($habits) || !is_array($habitData)) {
+        return 'Invalid data format';
+    }
+    if (count($habits) > MAX_HABITS) {
+        return 'Too many habits (maximum ' . MAX_HABITS . ' allowed)';
+    }
+    foreach ($habits as $habit) {
+        if (!is_array($habit) || !isset($habit['id']) || !is_scalar($habit['id'])) {
+            return 'Invalid data format';
+        }
+        $name = $habit['name'] ?? null;
+        if (!is_string($name) || trim($name) === '') {
+            return 'Every habit needs a name';
+        }
+        if (strlen($name) > 500) {
+            return 'Habit name is too long (max 500 characters)';
+        }
+        $color = $habit['color'] ?? 'blue';
+        if (!is_string($color) || !preg_match('/^(#[0-9a-f]{3,8}|[a-z]{1,20})$/iD', $color)) {
+            return 'Invalid color value';
+        }
+    }
+    $total = 0;
+    foreach ($habitData as $days) {
+        if (!is_array($days)) {
+            return 'Invalid data format';
+        }
+        $total += count($days);
+        foreach ($days as $date => $done) {
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', (string)$date, $d) || !checkdate((int)$d[2], (int)$d[3], (int)$d[1])) {
+                return 'Invalid date';
+            }
+        }
+    }
+    if ($total > MAX_ENTRIES) {
+        return 'Too many habit entries (maximum ' . MAX_ENTRIES . ' allowed)';
+    }
+    return null;
+}
+
+/** Insert ticked days. $rows is a list of [habit_id, date]. */
+function insertEntries($pdo, $rows) {
+    foreach (array_chunk($rows, 500) as $chunk) {
+        $places = implode(',', array_fill(0, count($chunk), '(?, ?, TRUE)'));
+        $pdo->prepare("INSERT INTO habit_entries (habit_id, date, completed) VALUES $places
+            ON DUPLICATE KEY UPDATE completed = VALUES(completed)")->execute(array_merge(...$chunk));
+    }
+}

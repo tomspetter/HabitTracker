@@ -75,19 +75,11 @@ function getDBConnection() {
 // ENCRYPTION CONFIGURATION
 // ============================================================================
 
-/**
- * CRITICAL SECURITY CHECK
- * Prevents the application from running without encryption key configured.
- * This ensures habit names are always encrypted in production.
- *
- * SETUP: Generate a key with: openssl rand -base64 32
- * Then set it as an environment variable or add it here for development.
- */
-if (!getenv('HABIT_ENCRYPTION_KEY')) {
-    // For development only - replace with your own key
-    // NEVER commit your actual encryption key to git!
-    putenv('HABIT_ENCRYPTION_KEY=REPLACE_WITH_YOUR_KEY_FROM_OPENSSL_RAND_BASE64_32');
-}
+// The key comes from the HABIT_ENCRYPTION_KEY environment variable: set it in
+// app/.htaccess on a server, or config.local.php for local development.
+// Generate one with: openssl rand -base64 32
+// Without a key, loading and saving habits stops with an error. It never falls
+// back to a default, because anyone could read data encrypted with that.
 
 define('ENCRYPTION_METHOD', 'AES-256-CBC');
 
@@ -108,6 +100,9 @@ define('ENCRYPTION_METHOD', 'AES-256-CBC');
  */
 function getEncryptionKey($userId) {
     $masterKey = getenv('HABIT_ENCRYPTION_KEY');
+    if (!$masterKey || strpos($masterKey, 'REPLACE_WITH') === 0) {
+        throw new Exception('HABIT_ENCRYPTION_KEY is not set');
+    }
 
     // Derive user-specific key using HMAC-SHA256
     // This creates a unique 32-byte key for each user
@@ -134,7 +129,7 @@ function encryptHabitName($plaintext, $userId) {
     // Generate random IV (Initialization Vector)
     // IV must be unique for each encryption operation
     $ivLength = openssl_cipher_iv_length(ENCRYPTION_METHOD);
-    $iv = openssl_random_pseudo_bytes($ivLength);
+    $iv = random_bytes($ivLength);
 
     // Encrypt the data
     $encrypted = openssl_encrypt(
@@ -204,27 +199,34 @@ define('SESSION_TIMEOUT', 3600); // 1 hour in seconds
 define('MAX_LOGIN_ATTEMPTS', 5);
 define('LOGIN_LOCKOUT_TIME', 900); // 15 minutes in seconds
 
+define('MAX_HABITS', 10);     // the app itself stops at 6
+define('MAX_ENTRIES', 25000); // over ten years of six daily habits
+
+require_once __DIR__ . '/security.php';
+
+// Never show PHP errors to visitors: they go to the server log instead
+if (PHP_SAPI !== 'cli') {
+    ini_set('display_errors', '0');
+    header_remove('X-Powered-By');
+    set_exception_handler(function ($e) {
+        error_log('Unhandled error: ' . $e->getMessage());
+        http_response_code(500);
+        echo json_encode(['success' => false, 'error' => 'Something went wrong on our side. Try again in a minute.']);
+    });
+}
+
 // Start session with secure settings
+ini_set('session.use_strict_mode', 1); // refuse session IDs the server didn't create
 ini_set('session.cookie_httponly', 1);
 ini_set('session.use_only_cookies', 1);
 ini_set('session.cookie_samesite', 'Strict');
+ini_set('session.gc_maxlifetime', SESSION_TIMEOUT);
 
 // Only set secure flag if using HTTPS
-if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') {
+if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
     ini_set('session.cookie_secure', 1);
 }
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
-}
-
-// Note: CSRF token functions are defined in individual API files
-
-// Authentication helper for protected endpoints
-function requireLogin() {
-    if (!isset($_SESSION['user_id']) || !isset($_SESSION['email'])) {
-        http_response_code(401);
-        echo json_encode(['success' => false, 'error' => 'Not authenticated']);
-        exit;
-    }
 }

@@ -44,9 +44,9 @@ Header always set Referrer-Policy "strict-origin-when-cross-origin"
 #
 # Connect sources:
 #   - 'self': AJAX requests to your API
-#   - cloud.umami.is: Analytics data collection
+#   - cloud.umami.is, gateway.umami.is: Analytics data collection
 #
-Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloud.umami.is; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
+Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloud.umami.is https://gateway.umami.is; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
 
 # ------------------------------------------------------------------------------
 # PERMISSIONS POLICY (formerly Feature-Policy)
@@ -75,10 +75,8 @@ Options -Indexes
     Require all denied
 </FilesMatch>
 
-# Protect git files
-<FilesMatch "^\.git">
-    Require all denied
-</FilesMatch>
+# Hide anything inside a folder that starts with a dot, such as .git
+RedirectMatch 404 "/\.(?!well-known/)"
 
 # Protect environment and config files
 <FilesMatch "\.(env|log|sql|md|gitignore)$">

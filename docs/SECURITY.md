@@ -31,10 +31,12 @@ This habit tracker uses PHP-based server-side authentication with proper passwor
 - ✅ **CSRF protection**: CSRF tokens required for all data-modifying operations
 - ✅ **Login rate limiting**: 5 failed attempts trigger 15-minute lockout
 - ✅ **Code rate limiting**: 60-second cooldown between verification code resends
-- ✅ **Code expiration**: Verification codes expire after 15 minutes, reset tokens after 5 minutes
-- ✅ **Attempt limiting**: Maximum 5 attempts per verification code before requiring new code
-- ✅ **Email enumeration prevention**: Password reset doesn't reveal whether user exists
-- ✅ **Session timeout**: Sessions expire after 1 hour of inactivity
+- ✅ **Code expiration**: Verification codes expire after 15 minutes, reset tokens after 15 minutes
+- ✅ **Attempt limiting**: Maximum 5 code attempts per address in 15 minutes, even if new codes are requested
+- ✅ **Email limiting**: Maximum 5 code emails per address in 15 minutes and 10 a day, and 20 per connection in 15 minutes
+- ✅ **Email enumeration prevention**: Sign-up, log in and password reset don't reveal whether an account exists
+- ✅ **Session timeout**: Sessions expire after 1 hour of inactivity, checked on every request
+- ✅ **Session renewal**: New session ID at log in, and changing or resetting a password logs out every other device
 - ✅ **No client-side password storage**: All authentication happens server-side
 
 ### Data Storage
@@ -48,10 +50,11 @@ This habit tracker uses PHP-based server-side authentication with proper passwor
 - ✅ **Email validation**: Format and length checks (max 255 characters)
 - ✅ **Password validation**: Length limits (8-72 characters, prevents bcrypt DoS)
 - ✅ **Habit name validation**: Maximum 500 characters before encryption
-- ✅ **Color validation**: Maximum 20 characters, prevents injection
+- ✅ **Color and date validation**: Only real dates and color values are accepted
+- ✅ **Pinned scripts**: Outside scripts have a fixed version and fingerprint
 - ✅ **Payload size limits**: 1MB maximum request size
 - ✅ **Habit count limits**: Maximum 10 habits per user
-- ✅ **Entry count limits**: Maximum 5,000 habit entries per save operation
+- ✅ **Entry count limits**: Maximum 25,000 habit entries per save operation
 - ✅ **Code reuse prevention**: Verification codes marked as used after validation
 
 ### Security Headers

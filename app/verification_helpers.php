@@ -70,6 +70,12 @@ function storeVerificationCode($email, $code, $type = 'registration', $expiryMin
  */
 function verifyCode($email, $code, $type = 'registration') {
     try {
+        // At most 5 tries per address in 15 minutes. Asking for a new code doesn't
+        // give more tries, or codes could be guessed one batch at a time.
+        if (!allowTry('code-' . $type, $email, 5, 900)) {
+            return ['valid' => false, 'error' => 'Too many tries. Wait 15 minutes, then ask for a new code.'];
+        }
+
         $pdo = getDBConnection();
 
         // Clean up expired codes first
@@ -103,58 +109,19 @@ function verifyCode($email, $code, $type = 'registration') {
             return ['valid' => false, 'error' => 'Invalid verification code'];
         }
 
-        // Mark code as used
-        $pdo->prepare("UPDATE verification_codes SET used = TRUE WHERE id = :id")
-            ->execute([':id' => $codeData['id']]);
+        // Mark code as used. Only one request can do this, even if two arrive together.
+        $stmt = $pdo->prepare("UPDATE verification_codes SET used = TRUE WHERE id = :id AND used = FALSE");
+        $stmt->execute([':id' => $codeData['id']]);
+        if ($stmt->rowCount() !== 1) {
+            return ['valid' => false, 'error' => 'Verification code has expired or not found'];
+        }
+        clearTries('code-' . $type, $email);
 
         return ['valid' => true, 'error' => null];
 
     } catch (PDOException $e) {
         error_log('Error verifying code: ' . $e->getMessage());
         return ['valid' => false, 'error' => 'An error occurred. Please try again.'];
-    }
-}
-
-/**
- * Check if a code can be resent (rate limiting)
- *
- * @param string $email User's email
- * @return array ['canResend' => bool, 'waitSeconds' => int]
- */
-function canResendCode($email) {
-    try {
-        $pdo = getDBConnection();
-
-        // Find most recent code for this email
-        $stmt = $pdo->prepare("
-            SELECT created_at
-            FROM verification_codes
-            WHERE email = :email
-            ORDER BY created_at DESC
-            LIMIT 1
-        ");
-
-        $stmt->execute([':email' => $email]);
-        $codeData = $stmt->fetch();
-
-        if (!$codeData) {
-            return ['canResend' => true, 'waitSeconds' => 0];
-        }
-
-        // Require 60 seconds between resend requests
-        $timeSinceCreation = time() - strtotime($codeData['created_at']);
-        $waitTime = 60 - $timeSinceCreation;
-
-        if ($waitTime > 0) {
-            return ['canResend' => false, 'waitSeconds' => $waitTime];
-        }
-
-        return ['canResend' => true, 'waitSeconds' => 0];
-
-    } catch (PDOException $e) {
-        error_log('Error checking resend eligibility: ' . $e->getMessage());
-        // Allow resend on error to not block users
-        return ['canResend' => true, 'waitSeconds' => 0];
     }
 }
 

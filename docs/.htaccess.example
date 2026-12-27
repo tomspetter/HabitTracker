@@ -9,3 +9,25 @@ SetEnv HABIT_ENCRYPTION_KEY "your_generated_key_here"
 # SetEnv DB_NAME "chainofdots_db"
 # SetEnv DB_USER "chainofdots_usr"
 # SetEnv DB_PASS "your_password"
+
+# ------------------------------------------------------------------------------
+# SECURITY RULES (RECOMMENDED)
+# ------------------------------------------------------------------------------
+# Add these to app/.htaccess too. The app often has its own subdomain, where the
+# main .htaccess doesn't apply.
+
+# Other sites can't show the app inside a frame
+Header always set X-Frame-Options "DENY"
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
+
+Options -Indexes
+
+# Hide anything inside a folder that starts with a dot, such as .git
+RedirectMatch 404 "/\.(?!well-known/)"
+
+# These files are only used by the app itself, never opened in a browser
+<FilesMatch "^(config.*|email_.*|security|verification_helpers)\.php$|\.(sql|md|log|env|json)$">
+    Require all denied
+</FilesMatch>

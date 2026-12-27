@@ -11,16 +11,18 @@ require_once __DIR__ . '/../config.php';
 
 header('Content-Type: application/json');
 
-// Check if user is logged in
-if (!isset($_SESSION['user_id']) || !isset($_SESSION['email'])) {
-    http_response_code(401);
-    echo json_encode(['success' => false, 'error' => 'Not authenticated']);
-    exit;
-}
+requireLogin();
 
 $action = $_GET['action'] ?? '';
 $userId = $_SESSION['user_id'];
 $email = $_SESSION['email'];
+
+// Someone with a borrowed session shouldn't be able to guess the password from here
+function requirePasswordTry($userId) {
+    if (!allowTry('password', (string)$userId, 5, 900)) {
+        jsonError('Too many wrong passwords. Try again in 15 minutes.', 429);
+    }
+}
 
 // ============================================================================
 // CHANGE PASSWORD
@@ -33,17 +35,10 @@ if ($action === 'change_password') {
         exit;
     }
 
-    $input = json_decode(file_get_contents('php://input'), true);
-    $currentPassword = $input['current_password'] ?? '';
-    $newPassword = $input['new_password'] ?? '';
-    $csrfToken = $input['csrf_token'] ?? '';
-
-    // Verify CSRF token
-    if (!isset($_SESSION['csrf_token']) || $csrfToken !== $_SESSION['csrf_token']) {
-        http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'Invalid CSRF token']);
-        exit;
-    }
+    $input = readJsonInput();
+    requireCsrf($input);
+    $currentPassword = textInput($input, 'current_password');
+    $newPassword = textInput($input, 'new_password');
 
     // Validate passwords
     if (empty($currentPassword) || empty($newPassword)) {
@@ -51,10 +46,9 @@ if ($action === 'change_password') {
         exit;
     }
 
-    if (strlen($newPassword) < 8) {
-        echo json_encode(['success' => false, 'error' => 'New password must be at least 8 characters']);
-        exit;
-    }
+    requireNewPassword($newPassword);
+
+    requirePasswordTry($userId);
 
     try {
         $pdo = getDBConnection();
@@ -89,6 +83,12 @@ if ($action === 'change_password') {
             ':id' => $userId
         ]);
 
+        clearTries('password', (string)$userId);
+
+        // Other devices are logged out, because their sessions hold the old password's fingerprint
+        session_regenerate_id(true);
+        $_SESSION['password_check'] = passwordFingerprint($newPasswordHash);
+
         echo json_encode(['success' => true, 'message' => 'Password changed successfully']);
 
     } catch (Exception $e) {
@@ -111,22 +111,17 @@ if ($action === 'delete_account') {
         exit;
     }
 
-    $input = json_decode(file_get_contents('php://input'), true);
-    $password = $input['password'] ?? '';
-    $csrfToken = $input['csrf_token'] ?? '';
-
-    // Verify CSRF token
-    if (!isset($_SESSION['csrf_token']) || $csrfToken !== $_SESSION['csrf_token']) {
-        http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'Invalid CSRF token']);
-        exit;
-    }
+    $input = readJsonInput();
+    requireCsrf($input);
+    $password = textInput($input, 'password');
 
     // Validate password
     if (empty($password)) {
         echo json_encode(['success' => false, 'error' => 'Password is required']);
         exit;
     }
+
+    requirePasswordTry($userId);
 
     try {
         $pdo = getDBConnection();
@@ -160,12 +155,10 @@ if ($action === 'delete_account') {
         $pdo->prepare("DELETE FROM verification_codes WHERE email = :email")
             ->execute([':email' => $email]);
 
-        $pdo->prepare("DELETE FROM login_attempts WHERE email = :email")
-            ->execute([':email' => $email]);
+        clearTries('login', $email);
+        clearTries('password', (string)$userId);
 
-        // Destroy session
-        session_unset();
-        session_destroy();
+        endSession();
 
         echo json_encode([
             'success' => true,

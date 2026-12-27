@@ -502,6 +502,7 @@ ChainOfDots/
 │   ├── tracker.css     # App styles
 │   ├── app-init.js     # Copy of the cookie consent banner
 │   ├── config.php      # Configuration, encryption, and database functions
+│   ├── security.php    # Sessions, rate limits and input checks
 │   ├── schema.sql      # MySQL database schema (NOT IN GIT)
 │   ├── verification_helpers.php  # Email verification helpers
 │   ├── email_service.php         # Email sending service

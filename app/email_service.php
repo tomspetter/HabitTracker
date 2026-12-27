@@ -74,6 +74,8 @@ function sendEmail($to, $toName, $subject, $htmlContent, $textContent = null) {
         CURLOPT_URL => BREVO_API_URL,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_POST => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 15,
         CURLOPT_HTTPHEADER => [
             'accept: application/json',
             'api-key: ' . BREVO_API_KEY,
@@ -169,6 +171,22 @@ function sendVerificationCodeEmail($email, $verificationCode) {
         . "Privacy Policy: https://chainofdots.com/privacy.html";
 
     return sendEmail($email, '', 'Verify your ' . APP_NAME . ' account', $htmlContent, $textContent);
+}
+
+/**
+ * Sent when someone signs up with an address that already has an account.
+ * The sign-up screen looks the same either way, so it can't be used to find out
+ * who has an account.
+ */
+function sendAccountExistsEmail($email) {
+    $lines = [
+        'Someone, hopefully you, tried to sign up for ' . APP_NAME . ' with this email address. You already have an account, so there\'s nothing to set up.',
+        'Log in at ' . APP_URL . '. If you\'ve forgotten your password, choose "Forgot your password?" on the log in screen.',
+        'If this wasn\'t you, you can ignore this email. Nothing has changed.',
+    ];
+    $html = '<!DOCTYPE html><html><body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">'
+        . '<h2>You already have an account</h2><p>' . implode('</p><p>', array_map('htmlspecialchars', $lines)) . '</p></body></html>';
+    return sendEmail($email, '', 'You already have a ' . APP_NAME . ' account', $html, implode("\n\n", $lines));
 }
 
 /**

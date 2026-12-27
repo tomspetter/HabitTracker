@@ -1,0 +1,2 @@
+# Database scripts are run by hand, never over the web
+Require all denied

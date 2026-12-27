@@ -13,28 +13,10 @@ require_once __DIR__ . '/../config.php';
 
 header('Content-Type: application/json');
 
-// Prevent abuse via large payloads (limit to 1MB)
-$maxPayloadSize = 1024 * 1024; // 1MB
-$contentLength = isset($_SERVER['CONTENT_LENGTH']) ? (int)$_SERVER['CONTENT_LENGTH'] : 0;
-if ($contentLength > $maxPayloadSize) {
-    http_response_code(413);
-    echo json_encode(['success' => false, 'error' => 'Request payload too large']);
-    exit;
-}
-
-// CSRF Token validation function
-function validateCSRFToken($token) {
-    if (!isset($_SESSION['csrf_token'])) {
-        return false;
-    }
-    return hash_equals($_SESSION['csrf_token'], $token);
-}
-
-// Require authentication
 requireLogin();
 
 $userId = $_SESSION['user_id']; // User ID from MySQL database
-$input = json_decode(file_get_contents('php://input'), true);
+$input = readJsonInput();
 $action = $_GET['action'] ?? '';
 
 // ============================================================================
@@ -128,43 +110,14 @@ if ($action === 'load') {
 // ============================================================================
 
 if ($action === 'save') {
-    // Validate CSRF token
-    $csrfToken = $input['csrf_token'] ?? '';
-    if (!validateCSRFToken($csrfToken)) {
-        http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'Invalid CSRF token']);
-        exit;
-    }
+    requireCsrf($input);
 
     // Get data to save
     $habits = $input['habits'] ?? [];
     $habitData = $input['habitData'] ?? [];
 
-    // Basic validation
-    if (!is_array($habits) || !is_array($habitData)) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'Invalid data format']);
-        exit;
-    }
-
-    // Limit number of habits to prevent abuse (app supports 6 habits max)
-    if (count($habits) > 10) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'Too many habits (maximum 10 allowed)']);
-        exit;
-    }
-
-    // Limit total habit data entries to prevent abuse
-    $totalEntries = 0;
-    foreach ($habitData as $entries) {
-        if (is_array($entries)) {
-            $totalEntries += count($entries);
-        }
-    }
-    if ($totalEntries > 5000) {
-        http_response_code(400);
-        echo json_encode(['success' => false, 'error' => 'Too many habit entries (maximum 5000 allowed)']);
-        exit;
+    if ($problem = habitDataProblem($habits, $habitData)) {
+        jsonError($problem, 400);
     }
 
     try {
@@ -195,26 +148,6 @@ if ($action === 'save') {
             $habitId = $habit['id'] ?? null;
             $habitName = $habit['name'] ?? '';
             $color = $habit['color'] ?? 'blue';
-
-            if (empty($habitName)) {
-                continue; // Skip empty habit names
-            }
-
-            // Validate habit name length (reasonable limit before encryption)
-            if (strlen($habitName) > 500) {
-                $pdo->rollBack();
-                http_response_code(400);
-                echo json_encode(['success' => false, 'error' => 'Habit name is too long (max 500 characters)']);
-                exit;
-            }
-
-            // Validate color format (prevent injection, max 20 chars per schema)
-            if (strlen($color) > 20) {
-                $pdo->rollBack();
-                http_response_code(400);
-                echo json_encode(['success' => false, 'error' => 'Invalid color value']);
-                exit;
-            }
 
             // ENCRYPT THE HABIT NAME
             try {
@@ -283,11 +216,7 @@ if ($action === 'save') {
         }
 
         // Insert habit entries
-        $entryStmt = $pdo->prepare("
-            INSERT INTO habit_entries (habit_id, date, completed)
-            VALUES (:habit_id, :date, :completed)
-        ");
-
+        $rows = [];
         foreach ($habitData as $frontendHabitId => $dates) {
             // Get the database habit ID
             $dbHabitId = $habitIdMap[$frontendHabitId] ?? $frontendHabitId;
@@ -300,14 +229,11 @@ if ($action === 'save') {
             foreach ($dates as $date => $completed) {
                 // Only save completed entries (true values)
                 if ($completed) {
-                    $entryStmt->execute([
-                        ':habit_id' => $dbHabitId,
-                        ':date' => $date,
-                        ':completed' => true
-                    ]);
+                    $rows[] = [$dbHabitId, $date];
                 }
             }
         }
+        insertEntries($pdo, $rows);
 
         $pdo->commit();
 
@@ -461,13 +387,7 @@ if ($action === 'export') {
 // ============================================================================
 
 if ($action === 'import') {
-    // Validate CSRF token
-    $csrfToken = $input['csrf_token'] ?? '';
-    if (!validateCSRFToken($csrfToken)) {
-        http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'Invalid CSRF token']);
-        exit;
-    }
+    requireCsrf($input);
 
     // Get imported data
     $importedData = $input['data'] ?? null;
@@ -483,6 +403,13 @@ if ($action === 'import') {
         http_response_code(400);
         echo json_encode(['success' => false, 'error' => 'Invalid data structure']);
         exit;
+    }
+
+    if (!$importedData['habits']) {
+        jsonError('This file has no habits in it', 400);
+    }
+    if ($problem = habitDataProblem($importedData['habits'], $importedData['habitData'])) {
+        jsonError($problem, 400);
     }
 
     try {
@@ -520,12 +447,7 @@ if ($action === 'import') {
         }
 
         // Insert habit entries
-        $entryStmt = $pdo->prepare("
-            INSERT INTO habit_entries (habit_id, date, completed)
-            VALUES (:habit_id, :date, :completed)
-            ON DUPLICATE KEY UPDATE completed = VALUES(completed)
-        ");
-
+        $rows = [];
         foreach ($importedData['habitData'] as $oldHabitId => $dates) {
             $newHabitId = $habitIdMap[$oldHabitId] ?? null;
 
@@ -535,14 +457,11 @@ if ($action === 'import') {
 
             foreach ($dates as $date => $completed) {
                 if ($completed) {
-                    $entryStmt->execute([
-                        ':habit_id' => $newHabitId,
-                        ':date' => $date,
-                        ':completed' => true
-                    ]);
+                    $rows[] = [$newHabitId, $date];
                 }
             }
         }
+        insertEntries($pdo, $rows);
 
         $pdo->commit();
 

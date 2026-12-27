@@ -13,7 +13,7 @@ require_once __DIR__ . '/../email_service.php';
 header('Content-Type: application/json');
 
 // Get JSON input
-$input = json_decode(file_get_contents('php://input'), true);
+$input = readJsonInput();
 $action = $_GET['action'] ?? '';
 
 // ============================================================================
@@ -30,93 +30,12 @@ function getUserByEmail($email) {
     return $stmt->fetch();
 }
 
-/**
- * Check login attempts and enforce rate limiting
- */
-function checkLoginAttempts($email) {
-    $pdo = getDBConnection();
-
-    // Clean up old attempts first
-    $pdo->exec("DELETE FROM login_attempts WHERE locked_until < NOW()");
-
-    $stmt = $pdo->prepare("
-        SELECT attempt_count, locked_until
-        FROM login_attempts
-        WHERE email = :email
-        LIMIT 1
-    ");
-    $stmt->execute([':email' => $email]);
-    $attempts = $stmt->fetch();
-
-    if (!$attempts) {
-        return true; // No attempts recorded, allow login
+/** Send an email and stop with a plain message if it fails. Details go to the log only. */
+function requireSent($result) {
+    if (!$result['success']) {
+        error_log('Email failed: ' . $result['error']);
+        jsonError("We couldn\u{2019}t send the email. Try again in a few minutes.");
     }
-
-    // Check if still locked
-    if ($attempts['locked_until'] && strtotime($attempts['locked_until']) > time()) {
-        return false;
-    }
-
-    // Check if too many attempts
-    return $attempts['attempt_count'] < MAX_LOGIN_ATTEMPTS;
-}
-
-/**
- * Record login attempt
- */
-function recordLoginAttempt($email, $success) {
-    $pdo = getDBConnection();
-
-    if ($success) {
-        // Clear login attempts on successful login
-        $stmt = $pdo->prepare("DELETE FROM login_attempts WHERE email = :email");
-        $stmt->execute([':email' => $email]);
-    } else {
-        // Increment failed attempts
-        $stmt = $pdo->prepare("
-            INSERT INTO login_attempts (email, attempt_count, last_attempt_at, locked_until)
-            VALUES (:email, 1, NOW(), NULL)
-            ON DUPLICATE KEY UPDATE
-                attempt_count = attempt_count + 1,
-                last_attempt_at = NOW(),
-                locked_until = IF(attempt_count >= :max_attempts,
-                    DATE_ADD(NOW(), INTERVAL :lockout_seconds SECOND),
-                    NULL)
-        ");
-        $stmt->execute([
-            ':email' => $email,
-            ':max_attempts' => MAX_LOGIN_ATTEMPTS,
-            ':lockout_seconds' => LOGIN_LOCKOUT_TIME
-        ]);
-    }
-}
-
-/**
- * Start secure session
- */
-function startSecureSession() {
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
-    }
-}
-
-/**
- * Verify CSRF token
- */
-function verifyCsrfToken($token) {
-    startSecureSession();
-    return isset($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token);
-}
-
-/**
- * Generate CSRF token
- */
-function generateCsrfToken() {
-    startSecureSession();
-    if (empty($_SESSION['csrf_token'])) {
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-    }
-    return $_SESSION['csrf_token'];
 }
 
 // ============================================================================
@@ -124,75 +43,33 @@ function generateCsrfToken() {
 // ============================================================================
 
 if ($action === 'register') {
-    // Verify CSRF token
-    if (!isset($input['csrf_token']) || !verifyCsrfToken($input['csrf_token'])) {
-        http_response_code(403);
-        echo json_encode(['error' => 'Invalid CSRF token']);
-        exit;
-    }
+    requireCsrf($input);
 
-    $email = trim($input['email'] ?? '');
-    $password = $input['password'] ?? '';
+    $email = requireEmail($input);
+    $password = textInput($input, 'password');
+    requireNewPassword($password);
 
-    // Validate input
-    if (empty($email) || empty($password)) {
-        echo json_encode(['error' => 'Email and password are required']);
-        exit;
-    }
-
-    // Validate email format
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        echo json_encode(['error' => 'Invalid email address']);
-        exit;
-    }
-
-    // Validate email length (database limit is 255)
-    if (strlen($email) > 255) {
-        echo json_encode(['error' => 'Email address is too long']);
-        exit;
-    }
-
-    // Validate password length
-    if (strlen($password) < 8) {
-        echo json_encode(['error' => 'Password must be at least 8 characters']);
-        exit;
-    }
-
-    // Validate password maximum length (prevent DoS via bcrypt)
-    if (strlen($password) > 72) {
-        echo json_encode(['error' => 'Password must be 72 characters or less']);
-        exit;
-    }
-
-    // Check if user already exists
-    if (getUserByEmail($email) !== false) {
-        echo json_encode(['error' => 'An account with this email already exists']);
-        exit;
-    }
-
-    // Check if email feature is enabled
     if (!EMAIL_ENABLED) {
-        echo json_encode(['error' => 'Email verification is not configured. Please contact the administrator.']);
-        exit;
+        jsonError('Email verification is not configured. Please contact the administrator.');
     }
+    requireEmailAllowance($email);
 
-    // Generate verification code
-    $verificationCode = generateVerificationCode();
-
-    // Hash password and store pending registration
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-    storePendingRegistration($email, $passwordHash);
+    $existing = getUserByEmail($email);
 
-    // Store verification code
-    storeVerificationCode($email, $verificationCode, 'registration', 15);
-
-    // Send verification email
-    $emailResult = sendVerificationCodeEmail($email, $verificationCode);
-
-    if (!$emailResult['success']) {
-        echo json_encode(['error' => 'Failed to send verification email: ' . $emailResult['error']]);
-        exit;
+    // Same response either way, so this can't be used to find out who has an account
+    if ($existing) {
+        requireSent(sendAccountExistsEmail($existing['email']));
+    } else {
+        $verificationCode = generateVerificationCode();
+        storePendingRegistration($email, $passwordHash);
+        storeVerificationCode($email, $verificationCode, 'registration', 15);
+        requireSent(sendVerificationCodeEmail($email, $verificationCode));
     }
+
+    // The account gets the password chosen in this browser, even if someone else
+    // starts a sign-up for the same address in the meantime
+    $_SESSION['pending'] = ['email' => $email, 'password_hash' => $passwordHash];
 
     echo json_encode([
         'success' => true,
@@ -207,35 +84,18 @@ if ($action === 'register') {
 // ============================================================================
 
 if ($action === 'verify') {
-    // Verify CSRF token
-    if (!isset($input['csrf_token']) || !verifyCsrfToken($input['csrf_token'])) {
-        http_response_code(403);
-        echo json_encode(['error' => 'Invalid CSRF token']);
-        exit;
+    requireCsrf($input);
+
+    $email = requireEmail($input);
+    $pending = $_SESSION['pending'] ?? null;
+
+    if (!$pending || strcasecmp($pending['email'], $email) !== 0) {
+        jsonError('This sign-up has expired. Go back and start again.');
     }
 
-    $email = trim($input['email'] ?? '');
-    $code = trim($input['code'] ?? '');
-
-    if (empty($email) || empty($code)) {
-        echo json_encode(['error' => 'Email and verification code are required']);
-        exit;
-    }
-
-    // Verify the code
-    $verification = verifyCode($email, $code, 'registration');
-
+    $verification = verifyCode($email, trim(textInput($input, 'code')), 'registration');
     if (!$verification['valid']) {
-        echo json_encode(['error' => $verification['error']]);
-        exit;
-    }
-
-    // Get pending registration data
-    $pendingData = getPendingRegistration($email);
-
-    if (!$pendingData) {
-        echo json_encode(['error' => 'No pending registration found. Please register again.']);
-        exit;
+        jsonError($verification['error']);
     }
 
     try {
@@ -250,7 +110,7 @@ if ($action === 'verify') {
 
         $stmt->execute([
             ':email' => $email,
-            ':password_hash' => $pendingData['password_hash'],
+            ':password_hash' => $pending['password_hash'],
             ':user_hash' => $userHash
         ]);
 
@@ -259,16 +119,12 @@ if ($action === 'verify') {
         // Remove pending registration
         removePendingRegistration($email);
 
-        // Create session
-        startSecureSession();
-        $_SESSION['user_hash'] = $userHash;
-        $_SESSION['user_id'] = $userId;
-        $_SESSION['email'] = $email;
-        $_SESSION['last_activity'] = time();
+        $token = startUserSession(getUserByEmail($email));
 
         echo json_encode([
             'success' => true,
             'message' => 'Account created successfully',
+            'csrf_token' => $token,
             'user' => [
                 'email' => $email,
                 'user_hash' => $userHash
@@ -289,53 +145,25 @@ if ($action === 'verify') {
 // ============================================================================
 
 if ($action === 'resend') {
-    // Verify CSRF token
-    if (!isset($input['csrf_token']) || !verifyCsrfToken($input['csrf_token'])) {
-        http_response_code(403);
-        echo json_encode(['error' => 'Invalid CSRF token']);
-        exit;
+    requireCsrf($input);
+
+    $email = requireEmail($input);
+    if (!allowTry('resend', $email, 1, 60)) {
+        jsonError('Wait a minute before asking for another code.', 429);
     }
+    requireEmailAllowance($email);
 
-    $email = trim($input['email'] ?? '');
-
-    if (empty($email)) {
-        echo json_encode(['error' => 'Email is required']);
-        exit;
-    }
-
-    // Check if can resend
-    $resendCheck = canResendCode($email);
-    if (!$resendCheck['canResend']) {
-        echo json_encode([
-            'error' => 'Please wait ' . $resendCheck['waitSeconds'] . ' seconds before requesting a new code'
-        ]);
-        exit;
-    }
-
-    // Check if there's a pending registration
-    $pendingData = getPendingRegistration($email);
-    if (!$pendingData) {
-        echo json_encode(['error' => 'No pending registration found']);
-        exit;
-    }
-
-    // Generate new verification code
-    $verificationCode = generateVerificationCode();
-
-    // Store new verification code
-    storeVerificationCode($email, $verificationCode, 'registration', 15);
-
-    // Send verification email
-    $emailResult = sendVerificationCodeEmail($email, $verificationCode);
-
-    if (!$emailResult['success']) {
-        echo json_encode(['error' => 'Failed to send verification email: ' . $emailResult['error']]);
-        exit;
+    if (getPendingRegistration($email)) {
+        $verificationCode = generateVerificationCode();
+        storeVerificationCode($email, $verificationCode, 'registration', 15);
+        requireSent(sendVerificationCodeEmail($email, $verificationCode));
+    } elseif ($existing = getUserByEmail($email)) {
+        requireSent(sendAccountExistsEmail($existing['email']));
     }
 
     echo json_encode([
         'success' => true,
-        'message' => 'New verification code sent to your email'
+        'message' => "We\u{2019}ve sent another email."
     ]);
     exit;
 }
@@ -345,49 +173,35 @@ if ($action === 'resend') {
 // ============================================================================
 
 if ($action === 'login') {
-    // Verify CSRF token
-    if (!isset($input['csrf_token']) || !verifyCsrfToken($input['csrf_token'])) {
-        http_response_code(403);
-        echo json_encode(['error' => 'Invalid CSRF token']);
-        exit;
+    requireCsrf($input);
+
+    $email = trim(textInput($input, 'email'));
+    $password = textInput($input, 'password');
+
+    if ($email === '' || $password === '') {
+        jsonError('Email and password are required');
     }
 
-    $email = trim($input['email'] ?? '');
-    $password = $input['password'] ?? '';
-
-    if (empty($email) || empty($password)) {
-        echo json_encode(['error' => 'Email and password are required']);
-        exit;
+    // 5 tries per address, and a wider limit per connection for guessing across accounts
+    if (!allowTry('login-ip', $_SERVER['REMOTE_ADDR'] ?? '', 100, LOGIN_LOCKOUT_TIME)
+        || !allowTry('login', $email, MAX_LOGIN_ATTEMPTS, LOGIN_LOCKOUT_TIME)) {
+        jsonError('Too many login attempts. Please try again in 15 minutes.', 429);
     }
 
-    // Check login attempts
-    if (!checkLoginAttempts($email)) {
-        http_response_code(429);
-        echo json_encode(['error' => 'Too many login attempts. Please try again in 15 minutes.']);
-        exit;
+    // Check a password even if there's no account, so both cases take the same time
+    $user = filter_var($email, FILTER_VALIDATE_EMAIL) ? getUserByEmail($email) : false;
+    $hash = $user ? $user['password_hash'] : '$2y$10$7iYAAxetiTBi2aFBtA/9Oed9Ky8wkuQra.EBkLjjjZApundNSX8SG';
+
+    if (!password_verify($password, $hash) || !$user) {
+        jsonError('Invalid email or password');
     }
 
-    // Find user
-    $user = getUserByEmail($email);
-
-    if (!$user || !password_verify($password, $user['password_hash'])) {
-        recordLoginAttempt($email, false);
-        echo json_encode(['error' => 'Invalid email or password']);
-        exit;
-    }
-
-    // Successful login
-    recordLoginAttempt($email, true);
-
-    // Create session
-    startSecureSession();
-    $_SESSION['user_hash'] = $user['user_hash'];
-    $_SESSION['user_id'] = $user['id'];
-    $_SESSION['email'] = $user['email'];
-    $_SESSION['last_activity'] = time();
+    clearTries('login', $email);
+    $token = startUserSession($user);
 
     echo json_encode([
         'success' => true,
+        'csrf_token' => $token,
         'user' => [
             'email' => $user['email'],
             'user_hash' => $user['user_hash']
@@ -401,9 +215,7 @@ if ($action === 'login') {
 // ============================================================================
 
 if ($action === 'logout') {
-    session_start();
-    session_destroy();
-
+    endSession();
     echo json_encode(['success' => true]);
     exit;
 }
@@ -413,30 +225,14 @@ if ($action === 'logout') {
 // ============================================================================
 
 if ($action === 'check') {
-    startSecureSession();
-
-    if (isset($_SESSION['user_hash']) && isset($_SESSION['email'])) {
-        // Check session timeout
-        if (isset($_SESSION['last_activity']) && (time() - $_SESSION['last_activity'] > SESSION_TIMEOUT)) {
-            session_destroy();
-            echo json_encode(['loggedIn' => false]);
-            exit;
-        }
-
-        $_SESSION['last_activity'] = time();
-
-        // Generate CSRF token if not present
-        if (!isset($_SESSION['csrf_token'])) {
-            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-        }
-
+    if (isLoggedIn()) {
         echo json_encode([
             'loggedIn' => true,
             'user' => [
                 'email' => $_SESSION['email'],
                 'user_hash' => $_SESSION['user_hash']
             ],
-            'csrf_token' => $_SESSION['csrf_token']
+            'csrf_token' => csrfToken()
         ]);
     } else {
         echo json_encode(['loggedIn' => false]);
@@ -449,64 +245,31 @@ if ($action === 'check') {
 // ============================================================================
 
 if ($action === 'forgot-password') {
-    // Verify CSRF token
-    if (!isset($input['csrf_token']) || !verifyCsrfToken($input['csrf_token'])) {
-        http_response_code(403);
-        echo json_encode(['error' => 'Invalid CSRF token']);
-        exit;
-    }
+    requireCsrf($input);
 
-    $email = trim($input['email'] ?? '');
-
-    if (empty($email)) {
-        echo json_encode(['error' => 'Email is required']);
-        exit;
-    }
-
-    // Validate email format
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        echo json_encode(['error' => 'Invalid email address']);
-        exit;
-    }
-
-    // Validate email length (database limit is 255)
-    if (strlen($email) > 255) {
-        echo json_encode(['error' => 'Email address is too long']);
-        exit;
-    }
-
-    // Check if email feature is enabled
+    $email = requireEmail($input);
     if (!EMAIL_ENABLED) {
-        echo json_encode(['error' => 'Password reset is not available. Please contact the administrator.']);
-        exit;
+        jsonError('Password reset is not available. Please contact the administrator.');
     }
+    requireEmailAllowance($email);
 
-    // Check if user exists (but don't reveal if they don't for security)
-    $user = getUserByEmail($email);
-
-    // Always show success message to prevent email enumeration attacks
-    // Only send email if user actually exists
-    if ($user !== false) {
-        // Generate reset code
-        $resetCode = generateVerificationCode();
-
-        // Store verification code
-        storeVerificationCode($email, $resetCode, 'password_reset', 15);
-
-        // Send reset email
-        $emailResult = sendPasswordResetEmail($email, $resetCode);
-
-        // Log error but don't reveal to user
-        if (!$emailResult['success']) {
-            error_log('Failed to send password reset email to ' . $email . ': ' . $emailResult['error']);
-        }
-    }
-
-    // Always return success to prevent user enumeration
+    // Always the same answer, sent before the lookup, so neither the words nor the
+    // timing give away whether there's an account
     echo json_encode([
         'success' => true,
         'message' => 'If an account exists with this email, a password reset code has been sent'
     ]);
+    finishResponse();
+
+    // Use the address on the account, never the one that was typed
+    if ($user = getUserByEmail($email)) {
+        $resetCode = generateVerificationCode();
+        storeVerificationCode($user['email'], $resetCode, 'password_reset', 15);
+        $emailResult = sendPasswordResetEmail($user['email'], $resetCode);
+        if (!$emailResult['success']) {
+            error_log('Failed to send password reset email: ' . $emailResult['error']);
+        }
+    }
     exit;
 }
 
@@ -515,20 +278,10 @@ if ($action === 'forgot-password') {
 // ============================================================================
 
 if ($action === 'verify-reset-code') {
-    // Verify CSRF token
-    if (!isset($input['csrf_token']) || !verifyCsrfToken($input['csrf_token'])) {
-        http_response_code(403);
-        echo json_encode(['error' => 'Invalid CSRF token']);
-        exit;
-    }
+    requireCsrf($input);
 
-    $email = trim($input['email'] ?? '');
-    $code = trim($input['code'] ?? '');
-
-    if (empty($email) || empty($code)) {
-        echo json_encode(['error' => 'Email and reset code are required']);
-        exit;
-    }
+    $email = requireEmail($input);
+    $code = trim(textInput($input, 'code'));
 
     // Verify the code
     $verification = verifyCode($email, $code, 'password_reset');
@@ -564,27 +317,12 @@ if ($action === 'verify-reset-code') {
 // ============================================================================
 
 if ($action === 'reset-password') {
-    // Verify CSRF token
-    if (!isset($input['csrf_token']) || !verifyCsrfToken($input['csrf_token'])) {
-        http_response_code(403);
-        echo json_encode(['error' => 'Invalid CSRF token']);
-        exit;
-    }
+    requireCsrf($input);
 
-    $email = trim($input['email'] ?? '');
-    $resetToken = trim($input['reset_token'] ?? '');
-    $newPassword = $input['new_password'] ?? '';
-
-    if (empty($email) || empty($resetToken) || empty($newPassword)) {
-        echo json_encode(['error' => 'All fields are required']);
-        exit;
-    }
-
-    // Validate password length
-    if (strlen($newPassword) < 8) {
-        echo json_encode(['error' => 'Password must be at least 8 characters']);
-        exit;
-    }
+    $email = requireEmail($input);
+    $resetToken = trim(textInput($input, 'reset_token'));
+    $newPassword = textInput($input, 'new_password');
+    requireNewPassword($newPassword);
 
     // Verify the reset token
     $verification = verifyCode($email, $resetToken, 'reset_token');
@@ -620,6 +358,7 @@ if ($action === 'reset-password') {
 
         // Clear all verification codes for this email
         clearVerificationCodes($email);
+        clearTries('login', $email);
 
         echo json_encode([
             'success' => true,
@@ -640,51 +379,31 @@ if ($action === 'reset-password') {
 // ============================================================================
 
 if ($action === 'resend-reset-code') {
-    // Verify CSRF token
-    if (!isset($input['csrf_token']) || !verifyCsrfToken($input['csrf_token'])) {
-        http_response_code(403);
-        echo json_encode(['error' => 'Invalid CSRF token']);
-        exit;
+    requireCsrf($input);
+
+    $email = requireEmail($input);
+    if (!allowTry('resend', $email, 1, 60)) {
+        jsonError('Wait a minute before asking for another code.', 429);
     }
+    requireEmailAllowance($email);
 
-    $email = trim($input['email'] ?? '');
-
-    if (empty($email)) {
-        echo json_encode(['error' => 'Email is required']);
-        exit;
-    }
-
-    // Check if can resend
-    $resendCheck = canResendCode($email);
-    if (!$resendCheck['canResend']) {
-        echo json_encode([
-            'error' => 'Please wait ' . $resendCheck['waitSeconds'] . ' seconds before requesting a new code'
-        ]);
-        exit;
-    }
-
-    // Check if user exists (but don't reveal if they don't)
-    $user = getUserByEmail($email);
-
-    if ($user !== false) {
-        // Generate new reset code
-        $resetCode = generateVerificationCode();
-
-        // Store new verification code
-        storeVerificationCode($email, $resetCode, 'password_reset', 15);
-
-        // Send reset email
-        $emailResult = sendPasswordResetEmail($email, $resetCode);
-
-        if (!$emailResult['success']) {
-            error_log('Failed to resend password reset email to ' . $email . ': ' . $emailResult['error']);
-        }
-    }
-
+    // Always the same answer, sent before the lookup, so neither the words nor the
+    // timing give away whether there's an account
     echo json_encode([
         'success' => true,
-        'message' => 'If an account exists with this email, a new reset code has been sent'
+        'message' => 'If an account exists with this email, a new code is on its way.'
     ]);
+    finishResponse();
+
+    // Use the address on the account, never the one that was typed
+    if ($user = getUserByEmail($email)) {
+        $resetCode = generateVerificationCode();
+        storeVerificationCode($user['email'], $resetCode, 'password_reset', 15);
+        $emailResult = sendPasswordResetEmail($user['email'], $resetCode);
+        if (!$emailResult['success']) {
+            error_log('Failed to send password reset email: ' . $emailResult['error']);
+        }
+    }
     exit;
 }
 
@@ -693,8 +412,7 @@ if ($action === 'resend-reset-code') {
 // ============================================================================
 
 if ($action === 'csrf') {
-    $token = generateCsrfToken();
-    echo json_encode(['csrf_token' => $token]);
+    echo json_encode(['csrf_token' => csrfToken()]);
     exit;
 }
 
