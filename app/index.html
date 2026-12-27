@@ -89,6 +89,27 @@
             </div>
         ) : <p className="tk-note" role="status">Loading your habits…</p>);
 
+        // Moves keyboard and screen reader users to the page's heading when what's on
+        // screen changes. Without it they are sent back to the top of the document.
+        const focusTitle = () => {
+            const title = document.querySelector('.tk h1');
+            if (title) title.focus({ preventScroll: true });
+        };
+
+        // Opens a <dialog>, and hands focus back to whatever opened it afterwards.
+        const useDialog = () => {
+            const ref = React.useRef(null);
+            const [opener] = useState(() => document.activeElement);
+            useEffect(() => {
+                ref.current.showModal();
+                return () => setTimeout(() => {
+                    if (opener && opener.isConnected && opener !== document.body) opener.focus();
+                    else if (document.activeElement === document.body) focusTitle();
+                }, 0);
+            }, []);
+            return ref;
+        };
+
         const Field = ({ id, label, hint, error, ...input }) => (
             <div className="tk-field">
                 <label htmlFor={id}>{label}</label>
@@ -407,7 +428,7 @@
                     <header className="tk-top"><a href={SITE}><img src="images/logo-dark.svg" alt="ChainOfDots home" /></a></header>
                     <main className="tk-glow">
                         <div className="tk-head tk-head-small">
-                            <h1>{screen.title}</h1>
+                            <h1 tabIndex={-1}>{screen.title}</h1>
                             <p>{screen.intro}</p>
                         </div>
                         <div className="tk-panel tk-door">
@@ -532,7 +553,7 @@
         // Works on a draft: nothing changes until the person saves.
         // ====================================================================
         const HabitDialog = ({ mode, habits, habitData, onSave, onClose }) => {
-            const dialogRef = React.useRef(null);
+            const dialogRef = useDialog();
             const adding = mode === 'add';
             const [draft, setDraft] = useState(() => {
                 if (!adding) return habits.map(h => ({ ...h }));
@@ -543,9 +564,14 @@
             const [paletteFor, setPaletteFor] = useState(adding ? draft[0].id : null);
             const [showErrors, setShowErrors] = useState(false);
 
+            // Moving or deleting a row replaces its buttons, so put focus back afterwards.
+            const [said, setSaid] = useState('');
+            const focusAfter = React.useRef([]);
             useEffect(() => {
-                dialogRef.current.showModal();
-            }, []);
+                const target = focusAfter.current.map(id => document.getElementById(id)).find(el => el && !el.disabled);
+                focusAfter.current = [];
+                if (target) target.focus();
+            }, [draft]);
 
             const kept = draft.filter(h => !h.removed);
             const removed = draft.filter(h => h.removed);
@@ -563,6 +589,8 @@
                 const next = [...draft];
                 const [item] = next.splice(index, 1);
                 next.splice(index + by, 0, item);
+                focusAfter.current = by < 0 ? [`tk-up-${item.id}`, `tk-down-${item.id}`] : [`tk-down-${item.id}`, `tk-up-${item.id}`];
+                setSaid(`${item.name.trim() || 'This habit'} is now ${index + by + 1} of ${draft.length}`);
                 setDraft(next);
             };
 
@@ -596,7 +624,7 @@
                                     return (
                                         <li key={h.id} className="tk-row tk-removed">
                                             <p><strong>{label}</strong> and its {plural(tickedDays(h.id), 'ticked day')} will be deleted for good when you save.</p>
-                                            <button type="button" className="tk-btn tk-line tk-small" onClick={() => update(h.id, { removed: false })}>Keep it</button>
+                                            <button type="button" id={`tk-keep-${h.id}`} className="tk-btn tk-line tk-small" onClick={() => { focusAfter.current = [`tk-delete-${h.id}`]; update(h.id, { removed: false }); }}>Keep it</button>
                                         </li>
                                     );
                                 }
@@ -612,9 +640,9 @@
                                         </div>
                                         {!adding && (
                                             <div className="tk-tools">
-                                                <button type="button" aria-label={`Move ${label} up`} disabled={index === 0} onClick={() => move(index, -1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
-                                                <button type="button" aria-label={`Move ${label} down`} disabled={index === draft.length - 1} onClick={() => move(index, 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
-                                                <button type="button" aria-label={`Delete ${label}`} disabled={kept.length === 1} title={kept.length === 1 ? 'You need at least one habit' : undefined} onClick={() => update(h.id, { removed: true })}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button>
+                                                <button type="button" id={`tk-up-${h.id}`} aria-label={`Move ${label} up`} disabled={index === 0} onClick={() => move(index, -1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
+                                                <button type="button" id={`tk-down-${h.id}`} aria-label={`Move ${label} down`} disabled={index === draft.length - 1} onClick={() => move(index, 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+                                                <button type="button" id={`tk-delete-${h.id}`} aria-label={`Delete ${label}`} disabled={kept.length === 1} title={kept.length === 1 ? 'You need at least one habit' : undefined} onClick={() => { focusAfter.current = [`tk-keep-${h.id}`]; setSaid(`${label} will be deleted when you save`); update(h.id, { removed: true }); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button>
                                             </div>
                                         )}
                                         {paletteFor === h.id && (
@@ -628,6 +656,7 @@
                                 );
                             })}
                         </ul>
+                        <p className="tk-hidden" role="status">{said}</p>
                         <div className="tk-dialog-actions">
                             <button type="button" className="tk-btn tk-line" onClick={onClose}>Cancel</button>
                             <button type="submit" className="tk-btn">
@@ -725,6 +754,7 @@
             const openPastDay = (key) => {
                 setOpenDay(key === todayKey ? null : key);
                 setFocusKey(key);
+                focusTitle(); // reads out the day that opened
                 window.scrollTo({ top: 0, behavior: isCalm() ? 'auto' : 'smooth' });
             };
 
@@ -747,6 +777,7 @@
                 const on = picked && done(picked, key);
                 const names = ['tk-day'];
                 if (on && key < todayKey && done(picked, addDays(key, 1))) names.push(atRight ? 'tk-next tk-end' : 'tk-next');
+                if (picked && !on) names.push('tk-miss');
                 if (on && atLeft && done(picked, addDays(key, -1))) names.push('tk-prev');
                 const what = picked ? (on ? 'done' : 'not done') : `${habits.filter(h => done(h, key)).length} of ${habits.length} done`;
                 return (
@@ -772,11 +803,11 @@
                     <main>
                         <div className="tk-glow">
                             <div className="tk-head">
-                                <h1>{longDay(day)}</h1>
+                                <h1 tabIndex={-1}>{longDay(day)}</h1>
                                 {ready && habits.length > 0 && (
                                     <p>
                                         <span aria-live="polite">{status}</span>
-                                        {!isToday && <React.Fragment> <button type="button" className="tk-back" onClick={() => { setOpenDay(null); setFocusKey(null); }}>Back to today</button></React.Fragment>}
+                                        {!isToday && <React.Fragment> <button type="button" className="tk-back" onClick={() => { setOpenDay(null); setFocusKey(null); focusTitle(); }}>Back to today</button></React.Fragment>}
                                     </p>
                                 )}
                             </div>
@@ -893,7 +924,7 @@
                     <TopBar page="statistics" onNavigate={onNavigate} onLogout={onLogout} />
                     <main className="tk-glow">
                         <div className="tk-head">
-                            <h1>{length === 365 ? 'Your last year' : `Your last ${length} days`}</h1>
+                            <h1 tabIndex={-1}>{length === 365 ? 'Your last year' : `Your last ${length} days`}</h1>
                             {ready && rows.length > 0 && (
                                 <p aria-live="polite">
                                     {plural(done, 'dot')} filled in, {percent}% of what you set out to do.
@@ -990,10 +1021,9 @@
         };
 
         const ConfirmDialog = ({ title, children, action, busyLabel, danger, onConfirm, onClose }) => {
-            const ref = React.useRef(null);
+            const ref = useDialog();
             const [busy, setBusy] = useState(false);
             const [error, setError] = useState('');
-            useEffect(() => { ref.current.showModal(); }, []);
             const submit = async (e) => {
                 e.preventDefault();
                 setBusy(true);
@@ -1085,7 +1115,7 @@
                 <div className="tk">
                     <TopBar page="settings" onNavigate={onNavigate} onLogout={onLogout} />
                     <main className="tk-wrap tk-settings">
-                        <h1>Settings</h1>
+                        <h1 tabIndex={-1}>Settings</h1>
                         <p className="tk-who">Logged in as <strong>{email}</strong></p>
 
                         <section>
@@ -1339,6 +1369,17 @@
                 setLoadState('loading');
                 loadData();
             };
+
+            // Name the browser tab after the screen, and move to its heading when it
+            // changes. Not on the first load: the browser starts at the top by itself.
+            const screenName = !isLoggedIn ? 'Log in' : PAGES.find(([id]) => id === currentPage)[1];
+            const seenScreen = React.useRef(null);
+            useEffect(() => {
+                if (loading) return;
+                document.title = `${screenName} - ChainOfDots`;
+                if (seenScreen.current && isLoggedIn) focusTitle();
+                seenScreen.current = screenName;
+            }, [screenName, loading]);
 
             const handleNavigate = (page) => {
                 setCurrentPage(page);

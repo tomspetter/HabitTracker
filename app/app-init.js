@@ -90,7 +90,7 @@
         `;
 
         // Add to page
-        document.body.appendChild(banner);
+        document.body.prepend(banner); // first in the page, so keyboard users reach it first
 
         const acceptBtn = document.getElementById('cookie-accept-all');
         const essentialBtn = document.getElementById('cookie-essential-only');

@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restoring from a file shows what is in it and asks before replacing anything
 - Tailwind CSS is no longer used
 
+### Accessibility
+- Keyboard and screen reader users keep their place when screens change, dialogs close, or habits are moved
+- Missed days are small dots and empty circles have an outline, so nothing relies on color alone
+- Windows high contrast mode works, and the cookie banner comes first in keyboard order
+
 ### Security
 - Verification and reset codes allow 5 tries in 15 minutes. Before, there was no limit
 - Reset emails only go to the address on the account

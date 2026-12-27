@@ -21,6 +21,7 @@
 .tk a { color: inherit; }
 .tk img, .tk svg { display: block; }
 .tk :focus-visible { outline: 4px solid var(--ink); outline-offset: 4px; }
+.tk h1:focus { outline: none; } /* moved to by script, not a control */
 .tk-wrap { max-width: 1080px; margin: 0 auto; padding: 0 28px; }
 
 .tk-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 36px; padding: 16px 48px; }
@@ -59,6 +60,7 @@
 .tk-dabs li.tk-linked::before { content: ''; position: absolute; left: 50%; top: 0; width: 100%; height: min(200px, 86cqw); background: linear-gradient(90deg, var(--c) 38%, var(--next) 62%); -webkit-mask: var(--neck-big) 0 0 / 100% 100% no-repeat; mask: var(--neck-big) 0 0 / 100% 100% no-repeat; transform-origin: left; animation: tk-link .3s ease-out; }
 @container (max-width: 233px) { .tk-dabs li.tk-linked::before { -webkit-mask-image: var(--neck-close); mask-image: var(--neck-close); } }
 .tk .tk-dab { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 200px; max-width: 86%; aspect-ratio: 1; padding: 0; border: 14px solid var(--c); border-radius: 50%; background: var(--card); vertical-align: top; }
+.tk-dab[aria-pressed=false] { box-shadow: 0 0 0 2px var(--ink); } /* pale colours need an edge */
 .tk-dab::before { content: ''; grid-area: 1/1; width: 100%; height: 100%; border-radius: 50%; background: var(--c); transform: scale(0); transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); }
 @media (hover: hover) { .tk-dab:hover::before { transform: scale(.25); } }
 .tk-dab[aria-pressed=true]::before { transform: scale(1.04); }
@@ -86,9 +88,12 @@
 .tk .tk-off { background: none; box-shadow: inset 0 0 0 2px var(--empty); }
 @media (hover: hover) { .tk button.tk-day:hover { transform: scale(1.25); } }
 .tk .tk-day[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 1px; }
-.tk .tk-day:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.tk .tk-day:focus-visible { outline: 4px solid #5448d8; outline-offset: 2px; }
 .tk-day::before, .tk-day::after { position: absolute; z-index: -1; top: 0; height: 100%; background: var(--fill); -webkit-mask: var(--shape) 0 0 / 100% 100% no-repeat; mask: var(--shape) 0 0 / 100% 100% no-repeat; }
 .tk-next::before { --shape: var(--neck); content: ''; left: 50%; width: calc(100% + var(--gap)); transform-origin: left; animation: tk-link .3s ease-out; }
+/* With one habit showing, missed days are small, so ticked days stand out by size too. */
+.tk .tk-miss { background: none; }
+.tk-miss::before { content: ''; z-index: 0; inset: 32%; height: auto; border-radius: 50%; background: #8a89b5; -webkit-mask: none; mask: none; }
 /* A stub at a week or month edge shows the chain carries on. */
 .tk-next.tk-end::before { --shape: var(--stub-r); width: calc(50% + var(--stub)); }
 .tk-prev::after { --shape: var(--stub-l); content: ''; right: 50%; width: calc(50% + var(--stub)); transform-origin: right; animation: tk-link .3s ease-out; }
@@ -114,14 +119,14 @@
 .tk .tk-error { margin-top: 6px; color: var(--danger); }
 .tk .tk-hint { margin-top: 6px; color: var(--soft); }
 .tk .tk-good { color: #0b6b3c; font-weight: 600; }
-.tk .tk-swatch { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--c); }
+.tk .tk-swatch { flex: none; width: 44px; height: 44px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--c); }
 .tk-tools { display: flex; }
 .tk .tk-tools button { width: 40px; height: 44px; display: grid; place-items: center; border-radius: 10px; }
 .tk .tk-tools button:hover:not(:disabled) { background: var(--empty); }
 .tk .tk-tools button:disabled { opacity: .3; cursor: default; }
 .tk-tools svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tk-palette { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 12px; padding: 6px 4px 8px; }
-.tk .tk-palette button { width: 40px; height: 40px; border-radius: 50%; background: var(--c); }
+.tk .tk-palette button { width: 40px; height: 40px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--c); }
 .tk .tk-palette [aria-pressed=true] { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ink); }
 .tk-removed { justify-content: space-between; padding: 14px 16px; border-radius: 16px; background: #fdeceb; }
 .tk-removed p { flex: 1 1 220px; overflow-wrap: anywhere; }
@@ -222,3 +227,22 @@
 @media (prefers-reduced-motion: reduce) {
   .tk *, .tk *::before, .tk *::after { animation: none !important; transition: none !important; }
 }
+
+/* Two months side by side would make the dots too small to tap. */
+@media (max-width: 389px) { .tk-months { grid-template-columns: minmax(0, 320px); justify-content: center; } }
+
+/* Windows high contrast mode replaces colours, so put edges and state back. */
+@media (forced-colors: active) {
+  .tk .tk-btn, .tk-panel, .tk-problem, .tk .tk-pick button, .tk-periods, .tk-dialog { border: 1px solid; }
+  .tk-top nav [aria-current] { text-decoration: underline; text-underline-offset: 4px; }
+  .tk .tk-pick [aria-pressed=true], .tk .tk-periods [aria-pressed=true] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .tk-dab[aria-pressed=true]::before { forced-color-adjust: none; background: Highlight; }
+  .tk-dab svg { stroke: HighlightText; }
+  .tk-tools svg { stroke: currentColor; }
+  .tk-day, .tk-swatch, .tk-palette button, .tk-pick button::before, .tk-bar, .tk-bar i, .tk-steps i { forced-color-adjust: none; }
+  .tk .tk-day[aria-pressed=true], .tk .tk-day:focus-visible, .tk .tk-palette [aria-pressed=true] { outline: 3px solid CanvasText; outline-offset: 2px; }
+  .tk .tk-day:focus-visible { outline-color: Highlight; }
+  .tk-miss::before { background: GrayText; }
+  .tk-top img { filter: brightness(0); }
+}
+@media (forced-colors: active) and (prefers-color-scheme: dark) { .tk-top img { filter: brightness(0) invert(1); } }

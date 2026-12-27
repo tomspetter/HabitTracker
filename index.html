@@ -70,7 +70,7 @@
         <div class="demo" id="demo">
           <div><h2 id="name"></h2><p id="run" aria-live="polite"></p>
             <button class="tick" id="tick"><i><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 17l7 7L26 9"/></svg></i><span id="word"></span></button></div>
-          <div class="two" id="two"></div>
+          <div class="two" id="two" role="img"></div>
         </div>
       </section>
       <section class="wrap show">
@@ -78,7 +78,7 @@
           <button>See every habit together<span>Each day is a small wheel, with a slice for every habit you finished.</span></button>
           <button>Know what's sticking<span>Compare your habits over the last 7 days, 30 days or full year.</span></button>
           <button>Forgot to tick something off?<span>Pick any past day and fill in what you did.</span></button></div></div>
-        <div class="stage" id="stage"></div>
+        <div class="stage" id="stage" role="img"></div>
       </section>
       <section class="private"><div class="wrap">
         <div><h2 class="big">What you're working on is your business</h2><p>Habit names can be personal, so they're encrypted before they're saved to our database.</p>
@@ -140,7 +140,7 @@ function month(m, h) {
   const f = new Date(Date.UTC(now.getFullYear(), now.getMonth() - m, 1)), y = f.getUTCFullYear(), mo = f.getUTCMonth(), len = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate(), lead = (f.getUTCDay() + 6) % 7;
   let s = `<div><h3>${f.toLocaleDateString('en-CA', { timeZone: 'UTC', month: h ? 'long' : 'short' })}</h3><div class="days">`;
   for (let d = 1; d <= len; d++) { const i = Math.round((TODAY - Date.UTC(y, mo, d)) / DAY), c = ['day'], D = h && h.days;
-    if (i < 0) c.push('off'); if ((lead + d) % 7 === 0 || d === len) c.push('edge-r'); if ((lead + d) % 7 === 1 || d === 1) c.push('edge-l');
+    if (i < 0) c.push('off'); else if (h && !D[i]) c.push('miss'); if ((lead + d) % 7 === 0 || d === len) c.push('edge-r'); if ((lead + d) % 7 === 1 || d === 1) c.push('edge-l');
     if (D && i > 0 && D[i] && D[i - 1]) c.push('next'); if (D && i >= 0 && D[i] && D[i + 1]) c.push('prev');
     s += `<span class="${c.join(' ')}" style="${d === 1 ? `grid-column-start:${lead + 1};` : ''}${i < 0 ? '' : `--fill:${h ? (D[i] ? h.color : 'var(--empty)') : wheel(i)}`}"></span>`; }
   return s + '</div></div>';
@@ -148,8 +148,11 @@ function month(m, h) {
 $('tabs').innerHTML = HABITS.map((h, k) => `<button data-k="${k}" aria-label="${h.name}" style="--c:${h.color}"></button>`).join('');
 function demo() { const h = HABITS[picked]; $('demo').style.setProperty('--c', h.color); $('name').textContent = h.name; $('run').textContent = streakText(h);
   $('tick').setAttribute('aria-pressed', h.days[0]); $('word').textContent = h.days[0] ? 'Done today' : 'Tap when you\u2019ve done it';
-  $('two').innerHTML = month(0, h) + month(1, h); [...$('tabs').children].forEach((b, k) => b.setAttribute('aria-pressed', k === picked)); }
-function stage() { [...$('list').children].forEach((b, k) => b.setAttribute('aria-pressed', k === tab)); const pct = h => Math.round(h.days.slice(0, 30).filter(Boolean).length / 30 * 100);
+  $('two').innerHTML = month(0, h) + month(1, h); $('two').setAttribute('aria-label', `Sample calendar: ${h.name}, done on ${h.days.slice(0, 30).filter(Boolean).length} of the last 30 days`); [...$('tabs').children].forEach((b, k) => b.setAttribute('aria-pressed', k === picked)); }
+function stage() {
+  $('stage').setAttribute('aria-label', ['Sample year: twelve small calendars, where each day is a wheel with a slice for every finished habit.',
+    `Sample statistics for the last 30 days: ${HABITS.map(h => `${h.name} ${Math.round(h.days.slice(0, 30).filter(Boolean).length / 30 * 100)}%`).join(', ')}.`,
+    `Sample of a past day: ${HABITS.map(h => `${h.name} ${h.days[3] ? 'done' : 'not done'}`).join(', ')}.`][tab]); [...$('list').children].forEach((b, k) => b.setAttribute('aria-pressed', k === tab)); const pct = h => Math.round(h.days.slice(0, 30).filter(Boolean).length / 30 * 100);
   $('stage').innerHTML = [() => `<div class="pane"><div class="twelve">${Array.from({ length: 12 }, (_, m) => month(m)).join('')}</div></div>`,
     () => `<div class="pane"><h3>Last 30 days</h3><div class="bars">${HABITS.map(h => `<section><div><span>${h.name}</span><span>${pct(h)}%</span></div><i><b style="width:${pct(h)}%;background:${h.color}"></b></i></section>`).join('')}</div></div>`,
     () => `<div class="pane"><h3>${longDate(3)}</h3><div class="fix">${HABITS.map(h => `<div class="${h.days[3] ? 'on' : ''}" style="--c:${h.color}"><i></i>${h.name}</div>`).join('')}</div></div>`][tab](); }
