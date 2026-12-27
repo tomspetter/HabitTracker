@@ -1,6 +1,6 @@
 # ChainOfDots - Simple Habit Tracking
 
-**Version: 1.1.1**
+**Version: 2.0.0**
 
 A beautiful, minimalist habit tracker with a year-at-a-glance view. Track up to 6 daily habits with color-coded circular dots inspired by GitHub's contribution graph.
 
@@ -63,9 +63,8 @@ No installation needed to try it out!
 - **GDPR/PIPEDA Compliant**: Cookie consent, privacy policy, data export/deletion rights
 
 ### Design
-- **Clean Dark Theme**: GitHub-inspired dark interface for comfortable viewing
+- **Linked Chains**: Days in a row join up into a chain, with the latest month first
 - **Mobile Responsive**: Works seamlessly on desktop and mobile devices
-- **Responsive Navigation**: Hamburger menu on mobile, full nav on desktop
 
 ## Getting Started
 
@@ -423,7 +422,7 @@ See [docs/SECURITY.md](docs/SECURITY.md) for full security details and [privacy.
 
 ## Roadmap
 
-### ✅ Completed Features (v1.1.0)
+### ✅ Completed Features (v2.0.0)
 
 - **Email-Based Authentication System**
   - Email verification with 6-digit codes (via Brevo API)
@@ -455,12 +454,11 @@ See [docs/SECURITY.md](docs/SECURITY.md) for full security details and [privacy.
   - About, Contact, and documentation pages
   - ChainOfDots branding and logo
 - **Design & UX**
-  - Responsive navigation (desktop + mobile hamburger menu)
+  - Responsive navigation (desktop + mobile)
   - Mobile responsive design
-  - GitHub-inspired dark theme
   - Accessible UI with ARIA labels
 
-### 💡 Future Enhancements (Post v1.1)
+### 💡 Future Enhancements (Post v2.0)
 
 - **Better Mobile UX**: Larger tap targets, swipe gestures, improved scrolling
 - **Dark/Light Theme Toggle**: User-selectable color schemes
@@ -475,7 +473,7 @@ See [docs/SECURITY.md](docs/SECURITY.md) for full security details and [privacy.
 ### Frontend
 
 - React 18 (via CDN)
-- Tailwind CSS (via CDN)
+- Plain CSS (`site.css` for the website, `app/tracker.css` for the app)
 - Pure JavaScript (ES6+)
 
 ### Backend
@@ -495,10 +493,14 @@ ChainOfDots/
 ├── contact.html        # Contact page
 ├── privacy.html        # Privacy Policy (GDPR/PIPEDA compliance)
 ├── terms.html          # Terms of Service
-├── app-init.js         # Cookie consent banner (renamed to avoid ad blockers)
+├── site.css            # Website styles
+├── site.js             # Points app links at /app/ on local and self-hosted copies
+├── app-init.js         # Cookie consent banner (keep in sync with app/app-init.js)
 ├── app/                # Main application
 │   ├── .htaccess       # Environment variables (DB credentials, encryption key) - NOT IN GIT
 │   ├── index.html      # Habit tracker (React frontend)
+│   ├── tracker.css     # App styles
+│   ├── app-init.js     # Copy of the cookie consent banner
 │   ├── config.php      # Configuration, encryption, and database functions
 │   ├── schema.sql      # MySQL database schema (NOT IN GIT)
 │   ├── verification_helpers.php  # Email verification helpers
@@ -511,8 +513,9 @@ ChainOfDots/
 │       ├── account.php # Account management endpoints (MySQL)
 │       └── data.php    # Data storage/export/import endpoints (MySQL)
 ├── images/
-│   ├── logo.svg        # ChainOfDots logo
-│   └── preview.png     # Screenshot for marketing site
+│   ├── logo-dark.svg   # ChainOfDots logo, for light backgrounds
+│   ├── logo.svg        # ChainOfDots logo, for dark backgrounds
+│   └── preview.png     # Image for social sharing
 ├── docs/               # Documentation
 │   ├── README.md       # Documentation index
 │   ├── SECURITY.md     # Security documentation

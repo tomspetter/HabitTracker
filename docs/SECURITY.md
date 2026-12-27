@@ -229,8 +229,8 @@ The Privacy Policy discloses:
 ### Cookie Consent (GDPR Article 5(3))
 - ✅ **Essential cookies**: Session cookies (no consent needed, necessary for service)
 - ✅ **Analytics cookies**: Umami analytics (opt-in required)
-- ✅ **Consent banner**: Non-intrusive dark theme banner on first visit
-- ✅ **Granular control**: Accept all, essential only, or customize
+- ✅ **Consent banner**: Shown on first visit, in the app and on the website
+- ✅ **Equal choice**: Accept all or essential only
 - ✅ **LocalStorage tracking**: `chainofdots_cookie_consent` and `chainofdots_analytics_consent`
 - ✅ **Respects DNT**: Analytics only load if user explicitly opts in
 

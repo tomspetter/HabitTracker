@@ -70,85 +70,30 @@
         // Create banner HTML
         const banner = document.createElement('div');
         banner.id = 'cookie-consent-banner';
+        banner.setAttribute('role', 'region');
+        banner.setAttribute('aria-label', 'Cookie choices');
         banner.innerHTML = `
-            <div style="
-                position: fixed;
-                bottom: 0;
-                left: 0;
-                right: 0;
-                background: #161b22;
-                border-top: 1px solid #30363d;
-                color: #c9d1d9;
-                padding: 16px 20px;
-                box-shadow: 0 -4px 12px rgba(0,0,0,0.3);
-                z-index: 999999;
-                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            ">
-                <div style="max-width: 1200px; margin: 0 auto;">
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;">
-                        <div style="flex: 1; min-width: 300px;">
-                            <h3 style="margin: 0 0 8px 0; font-size: 16px; font-weight: 600; color: #ffffff;">
-                                🍪 Cookie Notice
-                            </h3>
-                            <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #8b949e;">
-                                This site uses cookies for login sessions and privacy-focused analytics (Umami).
-                                <strong style="color: #c9d1d9;">Session cookies are required</strong> for the app to work.
-                                Analytics help us improve but are optional.
-                            </p>
-                        </div>
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            <button id="cookie-accept-all" style="
-                                background: #238636;
-                                color: #ffffff;
-                                border: none;
-                                padding: 10px 20px;
-                                border-radius: 6px;
-                                font-weight: 600;
-                                cursor: pointer;
-                                font-size: 14px;
-                                transition: background 0.2s;
-                            ">
-                                Accept All
-                            </button>
-                            <button id="cookie-essential-only" style="
-                                background: #21262d;
-                                color: #c9d1d9;
-                                border: 1px solid #30363d;
-                                padding: 10px 20px;
-                                border-radius: 6px;
-                                font-weight: 600;
-                                cursor: pointer;
-                                font-size: 14px;
-                                transition: background 0.2s;
-                            ">
-                                Essential Only
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            <style>
+                #cookie-consent-banner { position: fixed; z-index: 999999; left: 16px; right: 16px; bottom: 16px; max-width: 760px; margin: 0 auto; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; padding: 18px 20px 18px 26px; border-radius: 24px; background: #1d1a4b; color: #fff; font: 430 16px/1.45 Gabarito, system-ui, sans-serif; }
+                #cookie-consent-banner p { flex: 1 1 300px; margin: 0; }
+                #cookie-consent-banner div { display: flex; flex-wrap: wrap; gap: 10px; }
+                #cookie-consent-banner button { padding: 11px 18px; border: 0; border-radius: 14px; background: #fff; color: #1d1a4b; font: inherit; font-weight: 600; cursor: pointer; }
+                #cookie-consent-banner button:hover { background: #dcdcff; }
+                #cookie-consent-banner button:focus-visible { outline: 3px solid #ff9627; outline-offset: 3px; }
+                @media (max-width: 520px) { #cookie-consent-banner { left: 10px; right: 10px; bottom: 10px; padding: 16px 18px; } #cookie-consent-banner div { width: 100%; } #cookie-consent-banner button { flex: 1; } }
+            </style>
+            <p>One cookie keeps you logged in, and the app needs it. Can we also count visits with Umami, a privacy-focused analytics service?</p>
+            <div>
+                <button type="button" id="cookie-essential-only">Essential only</button>
+                <button type="button" id="cookie-accept-all">Accept all</button>
             </div>
         `;
 
         // Add to page
         document.body.appendChild(banner);
 
-        // Add hover effects
         const acceptBtn = document.getElementById('cookie-accept-all');
         const essentialBtn = document.getElementById('cookie-essential-only');
-
-        acceptBtn.addEventListener('mouseenter', () => {
-            acceptBtn.style.background = '#2ea043';
-        });
-        acceptBtn.addEventListener('mouseleave', () => {
-            acceptBtn.style.background = '#238636';
-        });
-
-        essentialBtn.addEventListener('mouseenter', () => {
-            essentialBtn.style.background = '#30363d';
-        });
-        essentialBtn.addEventListener('mouseleave', () => {
-            essentialBtn.style.background = '#21262d';
-        });
 
         // Handle button clicks
         acceptBtn.addEventListener('click', () => {

@@ -523,7 +523,7 @@ if ($action === 'import') {
         $entryStmt = $pdo->prepare("
             INSERT INTO habit_entries (habit_id, date, completed)
             VALUES (:habit_id, :date, :completed)
-            ON DUPLICATE KEY UPDATE completed = :completed
+            ON DUPLICATE KEY UPDATE completed = VALUES(completed)
         ");
 
         foreach ($importedData['habitData'] as $oldHabitId => $dates) {

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ChainOfDots Habit Tracker</title>
+    <meta name="theme-color" content="#fafaff">
     <!-- ═══════════════════════════════════════════════════════════════════════
          🍪 COOKIE CONSENT - REQUIRED FOR GDPR/PIPEDA COMPLIANCE
          ═══════════════════════════════════════════════════════════════════════
@@ -18,7 +19,7 @@
 
          If you redesign the site, KEEP THIS SECTION INTACT.
          ═══════════════════════════════════════════════════════════════════════ -->
-    <script src="app-init.js"></script>
+    <script src="app-init.js?v=2"></script>
     <!-- ═══════════════════════════════════════════════════════════════════════
          END OF COOKIE CONSENT SECTION
          ═══════════════════════════════════════════════════════════════════════ -->
@@ -26,7 +27,6 @@
     <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
     <link rel="stylesheet" href="tracker.css">
     <style>
@@ -42,165 +42,66 @@
     <script type="text/babel">
         const { useState, useEffect } = React;
 
-        const DownloadIcon = () => (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-        );
+        // Where the website is: app.example.com sits beside example.com, and example.com/app/ sits inside it.
+        const SITE = window.location.host.startsWith('app.')
+            ? `${window.location.protocol}//${window.location.host.slice(4)}/`
+            : '../';
 
-        const UploadIcon = () => (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-            </svg>
-        );
+        // ====================================================================
+        // SHARED PIECES
+        // ====================================================================
+        const PAGES = [['tracker', 'Tracker'], ['statistics', 'Statistics'], ['settings', 'Settings']];
 
-        const LogoutIcon = () => (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                <polyline points="16 17 21 12 16 7"></polyline>
-                <line x1="21" y1="12" x2="9" y2="12"></line>
-            </svg>
-        );
-
-        const MenuIcon = () => (
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="3" y1="12" x2="21" y2="12"></line>
-                <line x1="3" y1="6" x2="21" y2="6"></line>
-                <line x1="3" y1="18" x2="21" y2="18"></line>
-            </svg>
-        );
-
-        const CloseIcon = () => (
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-        );
-
-        // Logo component
-        const Logo = () => (
-            <img src="../images/logo.svg" alt="Habit Tracker" className="h-10" />
-        );
-
-        // Navigation component
-        const Navigation = ({ currentPage, onNavigate, isLoggedIn, onLogout }) => {
-            const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-            const navLinks = isLoggedIn ? [
-                { name: 'Tracker', page: 'tracker' },
-                { name: 'Statistics', page: 'statistics' },
-                { name: 'Settings', page: 'settings' },
-            ] : [];
-
-            return (
-                <nav className="bg-[#161b22] border-b border-[#30363d]">
-                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                        <div className="flex justify-between items-center h-16">
-                            {/* Logo */}
-                            <div className="flex items-center">
-                                <button
-                                    onClick={() => onNavigate(isLoggedIn ? 'tracker' : 'home')}
-                                    className="focus:outline-none focus:ring-2 focus:ring-[#58a6ff] rounded"
-                                >
-                                    <Logo />
-                                </button>
-                            </div>
-
-                            {/* Desktop navigation */}
-                            <div className="hidden md:flex items-center gap-1">
-                                {navLinks.map(link => (
-                                    <button
-                                        key={link.page}
-                                        onClick={() => {
-                                            onNavigate(link.page);
-                                            setMobileMenuOpen(false);
-                                        }}
-                                        className={`px-4 py-2 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#58a6ff] ${
-                                            currentPage === link.page
-                                                ? 'bg-[#21262d] text-white font-semibold'
-                                                : 'text-gray-300 hover:text-white hover:bg-[#21262d]'
-                                        }`}
-                                    >
-                                        {link.name}
-                                    </button>
-                                ))}
-                                {isLoggedIn && (
-                                    <button
-                                        onClick={onLogout}
-                                        className="ml-2 flex items-center gap-2 px-4 py-2 bg-[#21262d] hover:bg-[#30363d] text-white rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#58a6ff]"
-                                        title="Logout"
-                                    >
-                                        <LogoutIcon />
-                                        <span className="hidden lg:inline">Logout</span>
-                                    </button>
-                                )}
-                            </div>
-
-                            {/* Mobile menu button */}
-                            <div className="md:hidden">
-                                <button
-                                    onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                                    className="text-gray-300 hover:text-white p-2 focus:outline-none focus:ring-2 focus:ring-[#58a6ff] rounded"
-                                    aria-label="Toggle menu"
-                                >
-                                    {mobileMenuOpen ? <CloseIcon /> : <MenuIcon />}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Mobile menu */}
-                    {mobileMenuOpen && (
-                        <div className="md:hidden border-t border-[#30363d] bg-[#0d1117]">
-                            <div className="px-2 pt-2 pb-3 space-y-1">
-                                {navLinks.map(link => (
-                                    <button
-                                        key={link.page}
-                                        onClick={() => {
-                                            onNavigate(link.page);
-                                            setMobileMenuOpen(false);
-                                        }}
-                                        className={`block w-full text-left px-4 py-3 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#58a6ff] ${
-                                            currentPage === link.page
-                                                ? 'bg-[#21262d] text-white font-semibold'
-                                                : 'text-gray-300 hover:text-white hover:bg-[#21262d]'
-                                        }`}
-                                    >
-                                        {link.name}
-                                    </button>
-                                ))}
-                                {isLoggedIn && (
-                                    <button
-                                        onClick={() => {
-                                            onLogout();
-                                            setMobileMenuOpen(false);
-                                        }}
-                                        className="block w-full text-left px-4 py-3 text-gray-300 hover:text-white hover:bg-[#21262d] rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#58a6ff]"
-                                    >
-                                        <div className="flex items-center gap-2">
-                                            <LogoutIcon />
-                                            <span>Logout</span>
-                                        </div>
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    )}
+        const TopBar = ({ page, onNavigate, onLogout }) => (
+            <header className="tk-top">
+                <img src="images/logo-dark.svg" alt="ChainOfDots" />
+                <nav aria-label="Main">
+                    {PAGES.map(([id, label]) => (
+                        <button key={id} type="button" aria-current={page === id ? 'page' : undefined} onClick={() => onNavigate(id)}>{label}</button>
+                    ))}
                 </nav>
-            );
-        };
+                <button type="button" className="tk-btn tk-line tk-small" onClick={onLogout}>Log out</button>
+            </header>
+        );
 
-        const LoginScreen = ({ onLogin }) => {
+        const Footer = () => (
+            <footer className="tk-footer">
+                <span>Made by Tom Spetter. Version 2.0.0</span>
+                <span className="tk-links">
+                    <a href={`${SITE}privacy.html`}>Privacy</a>
+                    <a href={`${SITE}terms.html`}>Terms</a>
+                    <a href="https://github.com/tomspetter/HabitTracker" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+                    <a href="https://buymeacoffee.com/tomspetter" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
+                </span>
+            </footer>
+        );
+
+        // Shown in place of someone's habits until they have loaded.
+        const LoadNote = ({ loadState, onRetryLoad }) => (loadState === 'error' ? (
+            <div className="tk-note" role="alert">
+                <h2>Your habits didn’t load</h2>
+                <p>Nothing has been changed or deleted. Check your connection and try again.</p>
+                <button type="button" className="tk-btn" onClick={onRetryLoad}>Try again</button>
+            </div>
+        ) : <p className="tk-note" role="status">Loading your habits…</p>);
+
+        const Field = ({ id, label, hint, error, ...input }) => (
+            <div className="tk-field">
+                <label htmlFor={id}>{label}</label>
+                <input id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined} {...input} />
+                {hint && !error && <p id={`${id}-hint`} className="tk-hint">{hint}</p>}
+                {error && <p id={`${id}-error`} className="tk-error" role="alert">{error}</p>}
+            </div>
+        );
+
+        const LoginScreen = ({ onLogin, notice }) => {
             const [email, setEmail] = useState('');
             const [password, setPassword] = useState('');
             const [verificationCode, setVerificationCode] = useState('');
             const [error, setError] = useState('');
-            const [message, setMessage] = useState('');
-            const [isRegistering, setIsRegistering] = useState(false);
+            const [message, setMessage] = useState(notice || '');
+            // The website's sign-up buttons link here with #signup
+            const [isRegistering, setIsRegistering] = useState(window.location.hash === '#signup');
             const [awaitingVerification, setAwaitingVerification] = useState(false);
             const [loading, setLoading] = useState(false);
             const [canResend, setCanResend] = useState(true);
@@ -253,7 +154,7 @@
                         setError(data.error);
                     }
                 } catch (err) {
-                    setError('Failed to resend code. Please try again.');
+                    setError('The code didn\u2019t send. Check your connection and try again.');
                 } finally {
                     setLoading(false);
                 }
@@ -291,7 +192,6 @@
                         const data = await response.json();
 
                         if (data.success) {
-                            setMessage(data.message);
                             setResetStep(2);
                             setCanResend(false);
                             setResendCooldown(60);
@@ -315,7 +215,7 @@
 
                         if (data.success) {
                             setResetToken(data.reset_token);
-                            setMessage('Code verified! Now enter your new password.');
+                            setMessage('');
                             setResetStep(3);
                         } else {
                             setError(data.error);
@@ -337,7 +237,7 @@
                         const data = await response.json();
 
                         if (data.success) {
-                            setMessage('Password reset successful! You can now log in with your new password.');
+                            setMessage('Password changed. Log in with your new one.');
                             setShowPasswordReset(false);
                             setResetStep(1);
                             setPassword('');
@@ -349,7 +249,7 @@
                         }
                     }
                 } catch (err) {
-                    setError('Network error. Please try again.');
+                    setError('We couldn\u2019t reach the server. Check your connection and try again.');
                 } finally {
                     setLoading(false);
                 }
@@ -385,7 +285,7 @@
                         setError(data.error);
                     }
                 } catch (err) {
-                    setError('Failed to resend code. Please try again.');
+                    setError('The code didn\u2019t send. Check your connection and try again.');
                 } finally {
                     setLoading(false);
                 }
@@ -418,7 +318,6 @@
 
                         if (data.success) {
                             setAwaitingVerification(true);
-                            setMessage('Verification code sent to ' + email + '. Check your email!');
                             setCanResend(false);
                             setResendCooldown(60);
                         } else {
@@ -467,329 +366,85 @@
                         }
                     }
                 } catch (err) {
-                    setError('Network error. Please try again.');
+                    setError('We couldn\u2019t reach the server. Check your connection and try again.');
                 } finally {
                     setLoading(false);
                 }
             };
 
+            // Every screen here is the same form with different fields.
+            const view = showPasswordReset ? ['reset-email', 'reset-code', 'reset-password'][resetStep - 1]
+                : awaitingVerification ? 'verify' : isRegistering ? 'signup' : 'login';
+
+            const screen = {
+                'login': { title: 'Welcome back', intro: 'Log in to keep your chain going.', action: 'Log in', busy: 'Logging in…' },
+                'signup': { title: 'Start your first chain', intro: 'Free, open source, and no ads.', action: 'Send my code', busy: 'Sending…', step: 1, of: 2 },
+                'verify': { title: 'Check your email', intro: <React.Fragment>We sent a 6-digit code to <strong>{email}</strong>.</React.Fragment>, action: 'Create my account', busy: 'Checking…', step: 2, of: 2 },
+                'reset-email': { title: 'Reset your password', intro: 'We’ll email you a code to confirm it’s you.', action: 'Send my code', busy: 'Sending…', step: 1, of: 3 },
+                'reset-code': { title: 'Check your email', intro: <React.Fragment>If there’s an account for <strong>{email}</strong>, a 6-digit code is on its way.</React.Fragment>, action: 'Check code', busy: 'Checking…', step: 2, of: 3 },
+                'reset-password': { title: 'Choose a new password', intro: 'Your code worked.', action: 'Save new password', busy: 'Saving…', step: 3, of: 3 },
+            }[view];
+
+            const codeView = view === 'verify' || view === 'reset-code';
+            const notReady = (codeView && verificationCode.length !== 6) || (view === 'reset-password' && newPassword.length < 8);
+
+            const clearNotes = () => { setError(''); setMessage(''); };
+            const backToLogin = () => {
+                setShowPasswordReset(false);
+                setResetStep(1);
+                setVerificationCode('');
+                setNewPassword('');
+                setIsRegistering(false);
+                clearNotes();
+            };
+
             return (
-                <div className="min-h-screen bg-[#0d1117] flex flex-col items-center justify-center p-8">
-                    <div className="bg-[#161b22] border border-[#30363d] rounded-lg p-8 w-full max-w-md" role="main">
-                        <div className="flex justify-center mb-6">
-                            <img src="../images/logo.svg" alt="Habit Tracker" className="h-12" />
+                <div className="tk">
+                    <header className="tk-top"><a href={SITE}><img src="images/logo-dark.svg" alt="ChainOfDots home" /></a></header>
+                    <main className="tk-glow">
+                        <div className="tk-head tk-head-small">
+                            <h1>{screen.title}</h1>
+                            <p>{screen.intro}</p>
                         </div>
-                        {showPasswordReset ? (
-                            // Password Reset Flow
-                            <div>
-                                {resetStep === 1 && (
-                                    <div>
-                                        <h2 className="text-2xl font-bold text-white mb-2 text-center">Reset Password</h2>
-                                        <p className="text-gray-400 mb-6 text-center">
-                                            Enter your email address and we'll send you a verification code
-                                        </p>
-                                        <form onSubmit={handleResetPasswordStep}>
-                                            <div className="mb-4">
-                                                <label htmlFor="reset-email-input" className="block text-gray-300 mb-2">Email</label>
-                                                <input
-                                                    id="reset-email-input"
-                                                    type="email"
-                                                    value={email}
-                                                    onChange={(e) => setEmail(e.target.value)}
-                                                    className="w-full px-4 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg text-white focus:outline-none focus:border-[#58a6ff] focus:ring-2 focus:ring-[#58a6ff]"
-                                                    placeholder="you@example.com"
-                                                    required
-                                                    disabled={loading}
-                                                    autoFocus
-                                                />
-                                            </div>
-                                            {message && <p className="text-green-400 mb-4 text-center" role="status">{message}</p>}
-                                            {error && <p className="text-red-400 mb-4 text-center" role="alert">{error}</p>}
-                                            <button
-                                                type="submit"
-                                                className="w-full px-4 py-3 bg-[#238636] hover:bg-[#2ea043] text-white font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#2ea043] disabled:opacity-50 disabled:cursor-not-allowed mb-3"
-                                                disabled={loading}
-                                            >
-                                                {loading ? 'Sending...' : 'Send Reset Code'}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setShowPasswordReset(false);
-                                                    setResetStep(1);
-                                                    setError('');
-                                                    setMessage('');
-                                                }}
-                                                className="w-full px-4 py-2 text-[#58a6ff] hover:underline focus:outline-none"
-                                                disabled={loading}
-                                            >
-                                                Back to Login
-                                            </button>
-                                        </form>
-                                    </div>
-                                )}
-
-                                {resetStep === 2 && (
-                                    <div>
-                                        <h2 className="text-2xl font-bold text-white mb-2 text-center">Enter Reset Code</h2>
-                                        <p className="text-gray-400 mb-6 text-center">
-                                            We sent a 6-digit code to<br />
-                                            <span className="text-white font-semibold">{email}</span>
-                                        </p>
-                                        <form onSubmit={handleResetPasswordStep}>
-                                            <div className="mb-4">
-                                                <label htmlFor="reset-code-input" className="block text-gray-300 mb-2 text-center">Reset Code</label>
-                                                <input
-                                                    id="reset-code-input"
-                                                    type="text"
-                                                    maxLength="6"
-                                                    pattern="[0-9]{6}"
-                                                    value={verificationCode}
-                                                    onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
-                                                    className="w-full px-4 py-3 bg-[#0d1117] border border-[#30363d] rounded-lg text-white text-center text-2xl font-mono tracking-widest focus:outline-none focus:border-[#58a6ff] focus:ring-2 focus:ring-[#58a6ff]"
-                                                    placeholder="000000"
-                                                    required
-                                                    disabled={loading}
-                                                    autoFocus
-                                                />
-                                            </div>
-                                            {message && <p className="text-green-400 mb-4 text-center" role="status">{message}</p>}
-                                            {error && <p className="text-red-400 mb-4 text-center" role="alert">{error}</p>}
-                                            <button
-                                                type="submit"
-                                                className="w-full px-4 py-3 bg-[#238636] hover:bg-[#2ea043] text-white font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#2ea043] disabled:opacity-50 disabled:cursor-not-allowed mb-3"
-                                                disabled={loading || verificationCode.length !== 6}
-                                            >
-                                                {loading ? 'Verifying...' : 'Verify Code'}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={handleResendResetCode}
-                                                className="w-full px-4 py-2 bg-[#21262d] hover:bg-[#30363d] text-white font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#58a6ff] disabled:opacity-50 disabled:cursor-not-allowed mb-2"
-                                                disabled={!canResend || loading}
-                                            >
-                                                {canResend ? 'Resend Code' : `Resend in ${resendCooldown}s`}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setShowPasswordReset(false);
-                                                    setResetStep(1);
-                                                    setVerificationCode('');
-                                                    setError('');
-                                                    setMessage('');
-                                                }}
-                                                className="w-full px-4 py-2 text-[#58a6ff] hover:underline focus:outline-none"
-                                                disabled={loading}
-                                            >
-                                                Cancel
-                                            </button>
-                                        </form>
-                                        <p className="text-gray-500 text-xs mt-4 text-center">
-                                            Code expires in 15 minutes
-                                        </p>
-                                    </div>
-                                )}
-
-                                {resetStep === 3 && (
-                                    <div>
-                                        <h2 className="text-2xl font-bold text-white mb-2 text-center">Set New Password</h2>
-                                        <p className="text-gray-400 mb-6 text-center">
-                                            Enter your new password below
-                                        </p>
-                                        <form onSubmit={handleResetPasswordStep}>
-                                            <div className="mb-4">
-                                                <label htmlFor="new-password-input" className="block text-gray-300 mb-2">New Password</label>
-                                                <input
-                                                    id="new-password-input"
-                                                    type="password"
-                                                    value={newPassword}
-                                                    onChange={(e) => setNewPassword(e.target.value)}
-                                                    className="w-full px-4 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg text-white focus:outline-none focus:border-[#58a6ff] focus:ring-2 focus:ring-[#58a6ff]"
-                                                    placeholder="At least 8 characters"
-                                                    required
-                                                    minLength="8"
-                                                    disabled={loading}
-                                                    autoFocus
-                                                />
-                                            </div>
-                                            {message && <p className="text-green-400 mb-4 text-center" role="status">{message}</p>}
-                                            {error && <p className="text-red-400 mb-4 text-center" role="alert">{error}</p>}
-                                            <button
-                                                type="submit"
-                                                className="w-full px-4 py-3 bg-[#238636] hover:bg-[#2ea043] text-white font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#2ea043] disabled:opacity-50 disabled:cursor-not-allowed"
-                                                disabled={loading || newPassword.length < 8}
-                                            >
-                                                {loading ? 'Resetting...' : 'Reset Password'}
-                                            </button>
-                                        </form>
-                                        <p className="text-gray-400 text-sm mt-4 text-center">
-                                            Password must be at least 8 characters
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                        ) : awaitingVerification ? (
-                            // Verification Code Entry Screen
-                            <div>
-                                <h2 className="text-2xl font-bold text-white mb-2 text-center">Verify Your Email</h2>
-                                <p className="text-gray-400 mb-6 text-center">
-                                    We sent a 6-digit code to<br />
-                                    <span className="text-white font-semibold">{email}</span>
-                                </p>
-                                <form onSubmit={handleSubmit}>
-                                    <div className="mb-4">
-                                        <label htmlFor="code-input" className="block text-gray-300 mb-2 text-center">Verification Code</label>
-                                        <input
-                                            id="code-input"
-                                            type="text"
-                                            maxLength="6"
-                                            pattern="[0-9]{6}"
-                                            value={verificationCode}
-                                            onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
-                                            className="w-full px-4 py-3 bg-[#0d1117] border border-[#30363d] rounded-lg text-white text-center text-2xl font-mono tracking-widest focus:outline-none focus:border-[#58a6ff] focus:ring-2 focus:ring-[#58a6ff]"
-                                            placeholder="000000"
-                                            aria-required="true"
-                                            disabled={loading}
-                                            autoFocus
-                                        />
-                                    </div>
-                                    {message && <p className="text-green-400 mb-4 text-center" role="status">{message}</p>}
-                                    {error && <p className="text-red-400 mb-4 text-center" role="alert">{error}</p>}
-                                    <button
-                                        type="submit"
-                                        className="w-full px-4 py-3 bg-[#238636] hover:bg-[#2ea043] text-white font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#2ea043] disabled:opacity-50 disabled:cursor-not-allowed mb-3"
-                                        disabled={loading || verificationCode.length !== 6}
-                                    >
-                                        {loading ? 'Verifying...' : 'Verify & Create Account'}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleResendCode}
-                                        className="w-full px-4 py-2 bg-[#21262d] hover:bg-[#30363d] text-white font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#58a6ff] disabled:opacity-50 disabled:cursor-not-allowed mb-2"
-                                        disabled={!canResend || loading}
-                                    >
-                                        {canResend ? 'Resend Code' : `Resend in ${resendCooldown}s`}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setAwaitingVerification(false);
-                                            setVerificationCode('');
-                                            setError('');
-                                            setMessage('');
-                                        }}
-                                        className="w-full px-4 py-2 text-[#58a6ff] hover:underline focus:outline-none"
-                                        disabled={loading}
-                                    >
-                                        Change Email Address
-                                    </button>
-                                </form>
-                                <p className="text-gray-500 text-xs mt-4 text-center">
-                                    Code expires in 15 minutes
-                                </p>
-                            </div>
-                        ) : (
-                            // Email + Password Entry Screen
-                            <div>
-                                <h2 className="text-2xl font-bold text-white mb-6 text-center">
-                                    {isRegistering ? 'Create Account' : 'Welcome Back'}
-                                </h2>
-                                <form onSubmit={handleSubmit}>
-                                    <div className="mb-4">
-                                        <label htmlFor="email-input" className="block text-gray-300 mb-2">Email</label>
-                                        <input
-                                            id="email-input"
-                                            type="email"
-                                            value={email}
-                                            onChange={(e) => setEmail(e.target.value)}
-                                            className="w-full px-4 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg text-white focus:outline-none focus:border-[#58a6ff] focus:ring-2 focus:ring-[#58a6ff]"
-                                            placeholder="you@example.com"
-                                            aria-required="true"
-                                            disabled={loading}
-                                            autoFocus
-                                        />
-                                    </div>
-                                    <div className="mb-4">
-                                        <label htmlFor="password-input" className="block text-gray-300 mb-2">Password</label>
-                                        <input
-                                            id="password-input"
-                                            type="password"
-                                            value={password}
-                                            onChange={(e) => setPassword(e.target.value)}
-                                            className="w-full px-4 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg text-white focus:outline-none focus:border-[#58a6ff] focus:ring-2 focus:ring-[#58a6ff]"
-                                            placeholder={isRegistering ? 'At least 8 characters' : 'Enter password'}
-                                            aria-required="true"
-                                            aria-invalid={error ? 'true' : 'false'}
-                                            aria-describedby={error ? 'error-message' : undefined}
-                                            disabled={loading}
-                                        />
-                                    </div>
-                                    {message && <p className="text-green-400 mb-4" role="status">{message}</p>}
-                                    {error && <p id="error-message" className="text-red-400 mb-4" role="alert">{error}</p>}
-                                    <button
-                                        type="submit"
-                                        className="w-full px-4 py-2 bg-[#238636] hover:bg-[#2ea043] text-white font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#2ea043] disabled:opacity-50 disabled:cursor-not-allowed"
-                                        disabled={loading}
-                                    >
-                                        {loading ? 'Please wait...' : (isRegistering ? 'Send Verification Code' : 'Login')}
-                                    </button>
-                                </form>
-                                <div className="mt-4 text-center space-y-2">
-                                    <button
-                                        onClick={() => {
-                                            setIsRegistering(!isRegistering);
-                                            setError('');
-                                            setMessage('');
-                                        }}
-                                        className="text-[#58a6ff] hover:underline focus:outline-none block w-full"
-                                        disabled={loading}
-                                    >
-                                        {isRegistering ? 'Already have an account? Login' : "Don't have an account? Register"}
-                                    </button>
-                                    {!isRegistering && (
-                                        <button
-                                            onClick={handleForgotPassword}
-                                            className="text-gray-400 hover:text-[#58a6ff] hover:underline focus:outline-none text-sm block w-full"
-                                            disabled={loading}
-                                        >
-                                            Forgot password?
-                                        </button>
-                                    )}
+                        <div className="tk-panel tk-door">
+                            {screen.of && (
+                                <div className="tk-steps" role="img" aria-label={`Step ${screen.step} of ${screen.of}`}>
+                                    {Array.from({ length: screen.of }, (_, i) => <i key={i} className={i < screen.step ? 'tk-on' : ''} />)}
                                 </div>
-                                {isRegistering && (
-                                    <p className="text-gray-400 text-sm mt-4 text-center">
-                                        Password must be at least 8 characters
-                                    </p>
+                            )}
+                            <form key={view} onSubmit={showPasswordReset ? handleResetPasswordStep : handleSubmit}>
+                                {(view === 'login' || view === 'signup' || view === 'reset-email') && (
+                                    <Field id="email-input" label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={loading} autoFocus />
                                 )}
+                                {(view === 'login' || view === 'signup') && (
+                                    <Field id="password-input" label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required disabled={loading}
+                                        {...(view === 'signup' ? { autoComplete: 'new-password', minLength: 8, hint: 'At least 8 characters.' } : { autoComplete: 'current-password' })} />
+                                )}
+                                {codeView && (
+                                    <Field id="code-input" label="6-digit code" hint="The code works for 15 minutes." type="text" inputMode="numeric" autoComplete="one-time-code" maxLength="6" pattern="[0-9]{6}" className="tk-code" value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))} required disabled={loading} autoFocus />
+                                )}
+                                {view === 'reset-password' && (
+                                    <Field id="new-password-input" label="New password" hint="At least 8 characters." type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required disabled={loading} autoFocus />
+                                )}
+                                {message && <p className="tk-good" role="status">{message}</p>}
+                                {error && <p className="tk-error" role="alert">{error}</p>}
+                                <button type="submit" className="tk-btn tk-wide" disabled={loading || notReady}>{loading ? screen.busy : screen.action}</button>
+                            </form>
+                            <div className="tk-also">
+                                {view === 'login' && <button type="button" disabled={loading} onClick={handleForgotPassword}>Forgot your password?</button>}
+                                {view === 'login' && <p>New here? <button type="button" disabled={loading} onClick={() => { setIsRegistering(true); clearNotes(); }}>Sign up free</button></p>}
+                                {view === 'signup' && <p>Already have an account? <button type="button" disabled={loading} onClick={backToLogin}>Log in</button></p>}
+                                {codeView && (
+                                    <button type="button" disabled={!canResend || loading} onClick={view === 'verify' ? handleResendCode : handleResendResetCode}>
+                                        {canResend ? 'Send a new code' : `Send a new code in ${resendCooldown}s`}
+                                    </button>
+                                )}
+                                {view === 'verify' && <button type="button" disabled={loading} onClick={() => { setAwaitingVerification(false); setVerificationCode(''); clearNotes(); }}>Use a different email</button>}
+                                {showPasswordReset && <button type="button" disabled={loading} onClick={backToLogin}>Back to log in</button>}
                             </div>
-                        )}
-                    </div>
-
-                    <footer className="mt-8 text-center text-gray-400 text-sm">
-                        <div className="flex flex-col sm:flex-row justify-center items-center gap-3 mb-3">
-                            <a
-                                href="https://github.com/tomspetter/HabitTracker"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[#58a6ff] hover:underline"
-                            >
-                                View on GitHub
-                            </a>
-                            <span className="hidden sm:inline">•</span>
-                            <a
-                                href="https://buymeacoffee.com/tomspetter"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[#58a6ff] hover:underline"
-                            >
-                                ☕ Buy Me a Coffee
-                            </a>
                         </div>
-                        <p className="text-xs text-gray-500">
-                            © {new Date().getFullYear()} Tom Spetter • Open Source (MIT)
-                        </p>
-                    </footer>
+                    </main>
+                    <Footer />
                 </div>
             );
         };
@@ -828,11 +483,13 @@
         const longestStreakOf = (days = {}, todayKey) => {
             let longest = 0;
             let run = 0;
-            for (let i = 365; i >= 0; i--) {
-                run = days[addDays(todayKey, -i)] ? run + 1 : 0;
+            let previous = null;
+            Object.keys(days).filter(key => days[key] && key <= todayKey).sort().forEach(key => {
+                run = previous && addDays(previous, 1) === key ? run + 1 : 1;
                 longest = Math.max(longest, run);
-            }
-            return Math.max(longest, currentStreakOf(days, todayKey));
+                previous = key;
+            });
+            return longest;
         };
 
         const MAX_HABITS = 6;
@@ -942,7 +599,7 @@
                                 return (
                                     <li key={h.id} className="tk-row" style={{ '--c': h.color }}>
                                         {!adding && (
-                                            <button type="button" className="tk-swatch" aria-expanded={paletteFor === h.id} aria-label={`Change colour of ${label}, now ${colorName}`} onClick={() => setPaletteFor(paletteFor === h.id ? null : h.id)} />
+                                            <button type="button" className="tk-swatch" aria-expanded={paletteFor === h.id} aria-label={`Change color of ${label}, now ${colorName}`} onClick={() => setPaletteFor(paletteFor === h.id ? null : h.id)} />
                                         )}
                                         <div className="tk-field">
                                             <label htmlFor={`tk-name-${h.id}`} className={adding ? '' : 'tk-hidden'}>{adding ? 'What do you want to do every day?' : `Name of habit ${index + 1}`}</label>
@@ -957,7 +614,7 @@
                                             </div>
                                         )}
                                         {paletteFor === h.id && (
-                                            <div className="tk-palette" role="group" aria-label={`Colour for ${label}`}>
+                                            <div className="tk-palette" role="group" aria-label={`Color for ${label}`}>
                                                 {colors.map(c => (
                                                     <button key={c.value} type="button" style={{ '--c': c.value }} aria-label={c.name} aria-pressed={h.color === c.value} onClick={() => pickColor(h.id, c.value)} />
                                                 ))}
@@ -1107,15 +764,7 @@
 
             return (
                 <div className="tk">
-                    <header className="tk-top">
-                        <img src="images/logo-dark.svg" alt="ChainOfDots" />
-                        <nav aria-label="Main">
-                            <button type="button" aria-current="page" onClick={() => onNavigate('tracker')}>Tracker</button>
-                            <button type="button" onClick={() => onNavigate('statistics')}>Statistics</button>
-                            <button type="button" onClick={() => onNavigate('settings')}>Settings</button>
-                        </nav>
-                        <button type="button" className="tk-btn tk-line tk-small" onClick={onLogout}>Log out</button>
-                    </header>
+                    <TopBar page="tracker" onNavigate={onNavigate} onLogout={onLogout} />
                     <main>
                         <div className="tk-glow">
                             <div className="tk-head">
@@ -1138,14 +787,7 @@
                                 </div>
                             )}
                             <div className="tk-panel">
-                                {loadState === 'loading' && <p className="tk-note" role="status">Loading your habits…</p>}
-                                {loadState === 'error' && (
-                                    <div className="tk-note" role="alert">
-                                        <h2>Your habits didn’t load</h2>
-                                        <p>Nothing has been changed or deleted. Check your connection and try again.</p>
-                                        <button type="button" className="tk-btn" onClick={onRetryLoad}>Try again</button>
-                                    </div>
-                                )}
+                                {!ready && <LoadNote loadState={loadState} onRetryLoad={onRetryLoad} />}
                                 {ready && habits.length === 0 && (
                                     <div className="tk-note">
                                         <h2>Pick your first habit</h2>
@@ -1202,13 +844,7 @@
                             </section>
                         )}
                     </main>
-                    <footer className="tk-footer">
-                        <span>Made by Tom Spetter. Version 1.1.1</span>
-                        <span className="tk-links">
-                            <a href="https://github.com/tomspetter/HabitTracker" target="_blank" rel="noopener noreferrer">View on GitHub</a>
-                            <a href="https://buymeacoffee.com/tomspetter" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
-                        </span>
-                    </footer>
+                    <Footer />
                     {dialog && (
                         <HabitDialog
                             mode={dialog}
@@ -1222,6 +858,290 @@
             );
         };
 
+        // ====================================================================
+        // STATISTICS SCREEN
+        // ====================================================================
+        const PERIODS = [[7, '7 days'], [30, '30 days'], [365, 'Year']];
+
+        const Statistics = ({ habits, habitData, loadState, onRetryLoad, onNavigate, onLogout }) => {
+            const [length, setLength] = useState(30);
+            const todayKey = localDayKey();
+            const keys = Array.from({ length }, (_, i) => addDays(todayKey, -i)); // today counts as one of the days
+            const rows = habits.map(h => {
+                const days = habitData[h.id] || {};
+                const done = keys.filter(key => days[key]).length;
+                return {
+                    ...h, done,
+                    percent: Math.round(done / length * 100),
+                    current: currentStreakOf(days, todayKey),
+                    longest: longestStreakOf(days, todayKey),
+                    total: Object.values(days).filter(Boolean).length,
+                };
+            });
+            const done = rows.reduce((sum, r) => sum + r.done, 0);
+            const percent = rows.length ? Math.round(done / (rows.length * length) * 100) : 0;
+            const top = Math.max(0, ...rows.map(r => r.done));
+            const strongest = rows.filter(r => r.done === top);
+            const ready = loadState === 'ready';
+
+            return (
+                <div className="tk">
+                    <TopBar page="statistics" onNavigate={onNavigate} onLogout={onLogout} />
+                    <main className="tk-glow">
+                        <div className="tk-head">
+                            <h1>{length === 365 ? 'Your last year' : `Your last ${length} days`}</h1>
+                            {ready && rows.length > 0 && (
+                                <p aria-live="polite">
+                                    {plural(done, 'dot')} filled in, {percent}% of what you set out to do.
+                                    {rows.length > 1 && top > 0 && strongest.length === 1 && ` ${strongest[0].name} is your strongest.`}
+                                </p>
+                            )}
+                            <div className="tk-periods" role="group" aria-label="Time period">
+                                {PERIODS.map(([days, label]) => <button key={days} type="button" aria-pressed={length === days} onClick={() => setLength(days)}>{label}</button>)}
+                            </div>
+                        </div>
+                        <div className="tk-panel">
+                            {!ready && <LoadNote loadState={loadState} onRetryLoad={onRetryLoad} />}
+                            {ready && rows.length === 0 && (
+                                <div className="tk-note">
+                                    <h2>Nothing to count yet</h2>
+                                    <p>Add a habit and tick it off, and your progress shows up here.</p>
+                                    <button type="button" className="tk-btn" onClick={() => onNavigate('tracker')}>Go to the tracker</button>
+                                </div>
+                            )}
+                            {ready && rows.length > 0 && (
+                                <ul className="tk-bars">
+                                    {rows.map(r => (
+                                        <li key={r.id} style={{ '--c': r.color }}>
+                                            <div className="tk-bar-top"><h2>{r.name}</h2><strong>{r.percent}%</strong></div>
+                                            <div className="tk-bar"><i style={{ width: `${r.percent}%` }} /></div>
+                                            <dl>
+                                                <div><dt>Done</dt><dd>{r.done} of {length} days</dd></div>
+                                                <div><dt>Current chain</dt><dd>{plural(r.current, 'day')}</dd></div>
+                                                <div><dt>Longest chain</dt><dd>{plural(r.longest, 'day')}</dd></div>
+                                                <div><dt>All time</dt><dd>{plural(r.total, 'day')}</dd></div>
+                                            </dl>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    </main>
+                    <Footer />
+                </div>
+            );
+        };
+
+        // ====================================================================
+        // SETTINGS SCREEN
+        // ====================================================================
+        const postJSON = async (url, body) => {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            let result = {};
+            try { result = await response.json(); } catch (err) { /* handled below */ }
+            if (response.status === 401 || response.status === 403) throw new Error('You were signed out. Log out, log in again, then retry.');
+            if (!response.ok || !result.success) throw new Error(result.error || 'Something went wrong on our side. Try again in a minute.');
+            return result;
+        };
+
+        const problemText = (err) => (err instanceof TypeError ? 'We couldn’t reach the server. Check your connection and try again.' : err.message);
+
+        const countDays = (habitData) => Object.values(habitData || {}).reduce((sum, days) => sum + Object.values(days || {}).filter(Boolean).length, 0);
+
+        // Turns a downloaded file back into habits. Restoring replaces everything,
+        // so anything that doesn't look right is refused before it gets that far.
+        const readBackup = async (file) => {
+            const text = await file.text();
+            const wrongFile = new Error('This doesn’t look like a ChainOfDots file. Choose a CSV or JSON file you downloaded from here.');
+            let habits = [];
+            const habitData = {};
+
+            if (file.name.toLowerCase().endsWith('.csv')) {
+                Papa.parse(text, { header: true, skipEmptyLines: true }).data.forEach(row => {
+                    const id = row['Habit ID'];
+                    if (!id) return;
+                    if (!habitData[id]) {
+                        habits.push({ id, name: row['Habit Name'] });
+                        habitData[id] = {};
+                    }
+                    if (row['Date'] && row['Completed'] === 'true') habitData[id][row['Date']] = true;
+                });
+            } else {
+                let data;
+                try { data = JSON.parse(text); } catch (err) { throw wrongFile; }
+                if (!data || !Array.isArray(data.habits) || !data.habitData || typeof data.habitData !== 'object') throw wrongFile;
+                habits = data.habits;
+                Object.assign(habitData, data.habitData);
+            }
+
+            const goodHabits = habits.length > 0 && habits.every(h => h && h.id && typeof h.name === 'string' && h.name.trim());
+            const goodDates = Object.values(habitData).every(days => days && typeof days === 'object' && Object.keys(days).every(key => /^\d{4}-\d{2}-\d{2}$/.test(key)));
+            if (!goodHabits || !goodDates) throw wrongFile;
+            if (habits.length > MAX_HABITS) throw new Error(`This file has ${habits.length} habits, and the limit is ${MAX_HABITS}.`);
+            return { habits: withColors(habits), habitData };
+        };
+
+        const ConfirmDialog = ({ title, children, action, busyLabel, danger, onConfirm, onClose }) => {
+            const ref = React.useRef(null);
+            const [busy, setBusy] = useState(false);
+            const [error, setError] = useState('');
+            useEffect(() => { ref.current.showModal(); }, []);
+            const submit = async (e) => {
+                e.preventDefault();
+                setBusy(true);
+                setError('');
+                try {
+                    await onConfirm();
+                } catch (err) {
+                    setError(problemText(err));
+                    setBusy(false);
+                }
+            };
+            return (
+                <dialog ref={ref} className="tk-dialog" aria-labelledby="tk-confirm-title" onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }}>
+                    <form onSubmit={submit}>
+                        <h2 id="tk-confirm-title">{title}</h2>
+                        {children}
+                        {error && <p className="tk-error" role="alert">{error}</p>}
+                        <div className="tk-dialog-actions">
+                            <button type="button" className="tk-btn tk-line" disabled={busy} onClick={onClose}>Cancel</button>
+                            <button type="submit" className={`tk-btn${danger ? ' tk-danger' : ''}`} disabled={busy}>{busy ? busyLabel : action}</button>
+                        </div>
+                    </form>
+                </dialog>
+            );
+        };
+
+        const Settings = ({ email, csrfToken, habits, habitData, loadState, onSaveNow, onReload, onDeleted, onNavigate, onLogout }) => {
+            const [current, setCurrent] = useState('');
+            const [next, setNext] = useState('');
+            const [again, setAgain] = useState('');
+            const [passwordNote, setPasswordNote] = useState({});
+            const [saving, setSaving] = useState(false);
+            const [backup, setBackup] = useState(null);
+            const [backupNote, setBackupNote] = useState({});
+            const [deleting, setDeleting] = useState(false);
+            const [deletePassword, setDeletePassword] = useState('');
+
+            const changePassword = async (e) => {
+                e.preventDefault();
+                if (next !== again) {
+                    setPasswordNote({ again: 'The two new passwords don’t match.' });
+                    return;
+                }
+                setPasswordNote({});
+                setSaving(true);
+                try {
+                    await postJSON('api/account.php?action=change_password', { current_password: current, new_password: next, csrf_token: csrfToken });
+                    setCurrent(''); setNext(''); setAgain('');
+                    setPasswordNote({ good: 'Password changed.' });
+                } catch (err) {
+                    setPasswordNote({ bad: problemText(err) });
+                } finally {
+                    setSaving(false);
+                }
+            };
+
+            // Make sure the file includes the latest ticks.
+            const download = async (format) => {
+                await onSaveNow();
+                window.location.href = `api/data.php?action=export&format=${format}`;
+            };
+
+            const chooseFile = async (e) => {
+                const file = e.target.files[0];
+                e.target.value = ''; // so the same file can be chosen again
+                if (!file) return;
+                setBackupNote({});
+                try {
+                    setBackup(await readBackup(file));
+                } catch (err) {
+                    setBackupNote({ bad: err.message });
+                }
+            };
+
+            const restore = async () => {
+                await onSaveNow();
+                await postJSON('api/data.php?action=import', { data: backup, csrf_token: csrfToken });
+                await onReload();
+                setBackupNote({ good: `Restored ${plural(backup.habits.length, 'habit')} and ${plural(countDays(backup.habitData), 'ticked day')}.` });
+                setBackup(null);
+            };
+
+            const deleteAccount = async () => {
+                await postJSON('api/account.php?action=delete_account', { password: deletePassword, csrf_token: csrfToken });
+                onDeleted();
+            };
+
+            return (
+                <div className="tk">
+                    <TopBar page="settings" onNavigate={onNavigate} onLogout={onLogout} />
+                    <main className="tk-wrap tk-settings">
+                        <h1>Settings</h1>
+                        <p className="tk-who">Logged in as <strong>{email}</strong></p>
+
+                        <section>
+                            <div><h2>Password</h2></div>
+                            <form onSubmit={changePassword}>
+                                <Field id="current-password" label="Current password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+                                <Field id="new-password" label="New password" hint="At least 8 characters." type="password" autoComplete="new-password" minLength={8} value={next} onChange={(e) => setNext(e.target.value)} required />
+                                <Field id="confirm-password" label="New password again" type="password" autoComplete="new-password" value={again} error={passwordNote.again} onChange={(e) => setAgain(e.target.value)} required />
+                                {passwordNote.bad && <p className="tk-error" role="alert">{passwordNote.bad}</p>}
+                                {passwordNote.good && <p className="tk-good" role="status">{passwordNote.good}</p>}
+                                <button type="submit" className="tk-btn" disabled={saving}>{saving ? 'Changing…' : 'Change password'}</button>
+                            </form>
+                        </section>
+
+                        <section>
+                            <div><h2>Your data</h2></div>
+                            <div>
+                                <h3>Download a copy</h3>
+                                <p>JSON keeps everything, including colors, so it’s the best backup. CSV opens in a spreadsheet.</p>
+                                <div className="tk-row">
+                                    <button type="button" className="tk-btn" onClick={() => download('json')}>Download JSON</button>
+                                    <button type="button" className="tk-btn tk-line" onClick={() => download('csv')}>Download CSV</button>
+                                </div>
+                                <h3>Restore from a file</h3>
+                                <p>This replaces the habits you have now. You’ll see what’s in the file before anything changes.</p>
+                                <div className="tk-row">
+                                    <input type="file" id="import-file" className="tk-hidden" accept=".csv,.json" disabled={loadState !== 'ready'} onChange={chooseFile} />
+                                    <label htmlFor="import-file" className="tk-btn tk-line">Choose a file</label>
+                                </div>
+                                {backupNote.bad && <p className="tk-error" role="alert">{backupNote.bad}</p>}
+                                {backupNote.good && <p className="tk-good" role="status">{backupNote.good}</p>}
+                            </div>
+                        </section>
+
+                        <section>
+                            <div><h2>Delete account</h2></div>
+                            <div>
+                                <p>This deletes your account, your habits and every ticked day. It can’t be undone, so download a copy first if you might want it.</p>
+                                <button type="button" className="tk-btn tk-danger" onClick={() => { setDeletePassword(''); setDeleting(true); }}>Delete my account</button>
+                            </div>
+                        </section>
+                    </main>
+                    <Footer />
+
+                    {backup && (
+                        <ConfirmDialog title="Replace your habits?" action="Replace my habits" busyLabel="Replacing…" danger={habits.length > 0} onConfirm={restore} onClose={() => setBackup(null)}>
+                            <p>This file has {plural(backup.habits.length, 'habit')} and {plural(countDays(backup.habitData), 'ticked day')}: {backup.habits.map(h => h.name).join(', ')}.</p>
+                            {habits.length > 0 && <p>Your current {plural(habits.length, 'habit')} and {plural(countDays(habitData), 'ticked day')} will be deleted for good.</p>}
+                        </ConfirmDialog>
+                    )}
+                    {deleting && (
+                        <ConfirmDialog title="Delete your account?" action="Delete my account" busyLabel="Deleting…" danger onConfirm={deleteAccount} onClose={() => setDeleting(false)}>
+                            <p>Your account, {plural(habits.length, 'habit')} and {plural(countDays(habitData), 'ticked day')} will be deleted for good.</p>
+                            <Field id="delete-password" label="Enter your password to confirm" type="password" autoComplete="current-password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} required autoFocus />
+                        </ConfirmDialog>
+                    )}
+                </div>
+            );
+        };
+
         const HabitTracker = () => {
             const [isLoggedIn, setIsLoggedIn] = useState(false);
             const [email, setEmail] = useState('');
@@ -1230,25 +1150,9 @@
             const [currentPage, setCurrentPage] = useState('tracker');
             const [loadState, setLoadState] = useState('loading'); // 'loading', 'ready' or 'error'
             const [saveProblem, setSaveProblem] = useState(null); // null, 'retry' or 'session'
+            const [notice, setNotice] = useState(''); // shown on the log in screen
             const [habits, setHabits] = useState([]);
             const [habitData, setHabitData] = useState({});
-
-            const today = new Date();
-
-            const getHabitColor = (habitId) => {
-                const habit = habits.find(h => h.id === habitId);
-                return habit ? habit.color : HABIT_COLORS[0].value;
-            };
-
-            const formatDate = (date) => {
-                const year = date.getFullYear();
-                const month = String(date.getMonth() + 1).padStart(2, '0');
-                const day = String(date.getDate()).padStart(2, '0');
-                return `${year}-${month}-${day}`;
-            };
-
-            const calculateCurrentStreak = (habitId) => currentStreakOf(habitData[habitId], formatDate(today));
-            const calculateLongestStreak = (habitId) => longestStreakOf(habitData[habitId], formatDate(today));
 
             // Check authentication status on mount
             useEffect(() => {
@@ -1375,6 +1279,18 @@
                 }
             };
 
+            const clearSession = () => {
+                setIsLoggedIn(false);
+                setEmail('');
+                setCsrfToken('');
+                setHabits([]);
+                setHabitData({});
+                setLoadState('loading');
+                setSaveProblem(null);
+                savedBody.current = null;
+                window.scrollTo(0, 0);
+            };
+
             const logout = async () => {
                 try {
                     await saveNow();
@@ -1384,25 +1300,9 @@
                 } catch (err) {
                     console.error('Logout failed:', err);
                 } finally {
-                    setIsLoggedIn(false);
-                    setEmail('');
-                    setCsrfToken('');
-                    setHabits([]);
-                    setHabitData({});
-                    setLoadState('loading');
-                    setSaveProblem(null);
-                    savedBody.current = null;
+                    setNotice('');
+                    clearSession();
                 }
-            };
-
-            const exportDataJSON = () => {
-                // Trigger JSON download
-                window.location.href = 'api/data.php?action=export&format=json';
-            };
-
-            const exportDataCSV = () => {
-                // Trigger CSV download
-                window.location.href = 'api/data.php?action=export&format=csv';
             };
 
             const handleLogin = (user, token) => {
@@ -1416,737 +1316,44 @@
 
             const handleNavigate = (page) => {
                 setCurrentPage(page);
+                window.scrollTo(0, 0);
             };
 
             if (loading) {
                 return (
-                    <div className="min-h-screen bg-[#0d1117] flex items-center justify-center">
-                        <div className="text-white text-xl">Loading...</div>
-                    </div>
+                    <div className="tk"><p className="tk-note" role="status">Loading…</p></div>
                 );
             }
 
             if (!isLoggedIn) {
-                return <LoginScreen onLogin={handleLogin} />;
+                return <LoginScreen onLogin={handleLogin} notice={notice} />;
             }
 
-            // Placeholder pages
-            const PlaceholderPage = ({ title, description }) => (
-                <div className="min-h-screen bg-[#0d1117]">
-                    <Navigation
-                        currentPage={currentPage}
-                        onNavigate={handleNavigate}
-                        isLoggedIn={isLoggedIn}
-                        onLogout={logout}
-                    />
-                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-                        <div className="bg-[#161b22] border border-[#30363d] rounded-lg p-12 text-center">
-                            <h1 className="text-4xl font-bold text-white mb-4">{title}</h1>
-                            <p className="text-gray-400 text-lg">{description}</p>
-                        </div>
-                    </div>
-                    <footer className="fixed bottom-0 left-0 right-0 py-4 bg-[#0d1117] border-t border-[#30363d] text-center text-gray-400 text-sm">
-                        <div className="flex flex-col sm:flex-row justify-center items-center gap-3 mb-2">
-                            <a
-                                href="https://github.com/tomspetter/HabitTracker"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[#58a6ff] hover:underline"
-                            >
-                                View on GitHub
-                            </a>
-                            <span className="hidden sm:inline">•</span>
-                            <a
-                                href="https://buymeacoffee.com/tomspetter"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[#58a6ff] hover:underline"
-                            >
-                                ☕ Buy Me a Coffee
-                            </a>
-                            <span className="hidden sm:inline">•</span>
-                            <span className="text-gray-500">v1.1.1</span>
-                        </div>
-                        <p className="text-xs text-gray-500">
-                            © {new Date().getFullYear()} Tom Spetter • Open Source (MIT)
-                        </p>
-                    </footer>
-                </div>
-            );
+            const retryLoad = () => { setLoadState('loading'); loadData(); };
+            const shared = { habits, habitData, loadState, onRetryLoad: retryLoad, onNavigate: handleNavigate, onLogout: logout };
 
-            // Statistics calculation functions
-            const calculateStats = (habitId, days) => {
-                const data = habitData[habitId] || {};
-                let completed = 0;
-                let total = 0;
-                const endDate = new Date(today);
-                const startDate = new Date(today);
-                startDate.setDate(startDate.getDate() - days);
-
-                let currentDate = new Date(startDate);
-                while (currentDate <= endDate) {
-                    const dateStr = formatDate(currentDate);
-                    if (dateStr <= formatDate(today)) {
-                        total++;
-                        if (data[dateStr]) completed++;
-                    }
-                    currentDate.setDate(currentDate.getDate() + 1);
-                }
-
-                return {
-                    completed,
-                    total,
-                    percentage: total > 0 ? Math.round((completed / total) * 100) : 0
-                };
-            };
-
-            const getTotalCompletions = (habitId) => {
-                const data = habitData[habitId] || {};
-                return Object.values(data).filter(v => v).length;
-            };
-
-            // Statistics Page Component
-            const StatisticsPage = () => {
-                const [timePeriod, setTimePeriod] = useState('30');
-
-                const periods = [
-                    { label: 'Last 7 Days', value: '7' },
-                    { label: 'Last 30 Days', value: '30' },
-                    { label: 'This Year', value: '365' },
-                ];
-
-                // Calculate stats for all habits
-                const habitStats = habits.map(habit => {
-                    const stats = calculateStats(habit.id, parseInt(timePeriod));
-                    return {
-                        ...habit,
-                        ...stats,
-                        currentStreak: calculateCurrentStreak(habit.id),
-                        longestStreak: calculateLongestStreak(habit.id),
-                        totalCompletions: getTotalCompletions(habit.id)
-                    };
-                });
-
-                // Overall stats
-                const totalCheckIns = habitStats.reduce((sum, h) => sum + h.completed, 0);
-                const overallPercentage = habitStats.length > 0
-                    ? Math.round(habitStats.reduce((sum, h) => sum + h.percentage, 0) / habitStats.length)
-                    : 0;
-                const bestHabit = habitStats.length > 0
-                    ? habitStats.reduce((best, current) => current.percentage > best.percentage ? current : best)
-                    : null;
-
-                return (
-                    <div className="min-h-screen bg-[#0d1117]">
-                        <Navigation
-                            currentPage={currentPage}
-                            onNavigate={handleNavigate}
-                            isLoggedIn={isLoggedIn}
-                            onLogout={logout}
-                        />
-                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                            {/* Header */}
-                            <div className="mb-8">
-                                <h1 className="text-4xl font-bold text-white mb-2">Statistics & Analytics</h1>
-                                <p className="text-gray-400">Track your progress and identify patterns</p>
-                            </div>
-
-                            {/* Time Period Selector */}
-                            <div className="mb-8 flex flex-wrap gap-2">
-                                {periods.map(period => (
-                                    <button
-                                        key={period.value}
-                                        onClick={() => setTimePeriod(period.value)}
-                                        className={`px-4 py-2 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#58a6ff] ${
-                                            timePeriod === period.value
-                                                ? 'bg-[#238636] text-white font-semibold'
-                                                : 'bg-[#21262d] text-gray-300 hover:bg-[#30363d]'
-                                        }`}
-                                    >
-                                        {period.label}
-                                    </button>
-                                ))}
-                            </div>
-
-                            {/* Overall Dashboard */}
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-                                <div className="bg-[#161b22] border border-[#30363d] rounded-lg p-6">
-                                    <div className="text-gray-400 text-sm mb-2">Total Check-ins</div>
-                                    <div className="text-4xl font-bold text-white">{totalCheckIns}</div>
-                                    <div className="text-gray-500 text-xs mt-1">in last {timePeriod} days</div>
-                                </div>
-                                <div className="bg-[#161b22] border border-[#30363d] rounded-lg p-6">
-                                    <div className="text-gray-400 text-sm mb-2">Overall Completion Rate</div>
-                                    <div className="text-4xl font-bold text-white">{overallPercentage}%</div>
-                                    <div className="text-gray-500 text-xs mt-1">average across all habits</div>
-                                </div>
-                                <div className="bg-[#161b22] border border-[#30363d] rounded-lg p-6">
-                                    <div className="text-gray-400 text-sm mb-2">Best Performing Habit</div>
-                                    {bestHabit ? (
-                                        <>
-                                            <div className="text-2xl font-bold text-white truncate">{bestHabit.name}</div>
-                                            <div className="text-gray-500 text-xs mt-1">{bestHabit.percentage}% completion</div>
-                                        </>
-                                    ) : (
-                                        <div className="text-gray-500">No data</div>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Per-Habit Statistics */}
-                            <div className="space-y-4">
-                                <h2 className="text-2xl font-bold text-white mb-4">Habit Breakdown</h2>
-                                {habitStats.map(habit => (
-                                    <div key={habit.id} className="bg-[#161b22] border border-[#30363d] rounded-lg p-6">
-                                        <div className="flex items-center justify-between mb-4">
-                                            <div className="flex items-center gap-3">
-                                                <div
-                                                    className="w-4 h-4 rounded"
-                                                    style={{ backgroundColor: getHabitColor(habit.id) }}
-                                                />
-                                                <h3 className="text-xl font-semibold text-white">{habit.name}</h3>
-                                            </div>
-                                            <div className="text-3xl font-bold text-white">{habit.percentage}%</div>
-                                        </div>
-
-                                        {/* Progress bar */}
-                                        <div className="w-full bg-[#21262d] rounded-full h-3 mb-4 overflow-hidden">
-                                            <div
-                                                className="h-full rounded-full transition-all duration-500"
-                                                style={{
-                                                    width: `${habit.percentage}%`,
-                                                    backgroundColor: getHabitColor(habit.id)
-                                                }}
-                                            />
-                                        </div>
-
-                                        {/* Stats grid */}
-                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                                            <div>
-                                                <div className="text-gray-400 mb-1">Completed</div>
-                                                <div className="text-white font-semibold">{habit.completed} / {habit.total} days</div>
-                                            </div>
-                                            <div>
-                                                <div className="text-gray-400 mb-1">Current Streak</div>
-                                                <div className="text-orange-400 font-semibold">
-                                                    {habit.currentStreak > 0 ? `🔥 ${habit.currentStreak} days` : '0 days'}
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <div className="text-gray-400 mb-1">Best Streak</div>
-                                                <div className="text-yellow-400 font-semibold">
-                                                    {habit.longestStreak > 0 ? `🏆 ${habit.longestStreak} days` : '0 days'}
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <div className="text-gray-400 mb-1">Total All-Time</div>
-                                                <div className="text-white font-semibold">{habit.totalCompletions} days</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-
-                            {/* Footer */}
-                            <footer className="mt-16 pt-8 border-t border-[#30363d] text-center text-gray-400 text-sm">
-                                <div className="flex flex-col md:flex-row justify-center items-center gap-4 mb-4">
-                                    <a
-                                        href="../privacy.html"
-                                        className="text-[#58a6ff] hover:underline"
-                                    >
-                                        Privacy Policy
-                                    </a>
-                                    <span className="hidden md:inline">•</span>
-                                    <a
-                                        href="../terms.html"
-                                        className="text-[#58a6ff] hover:underline"
-                                    >
-                                        Terms of Service
-                                    </a>
-                                    <span className="hidden md:inline">•</span>
-                                    <a
-                                        href="https://github.com/tomspetter/HabitTracker"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-[#58a6ff] hover:underline flex items-center gap-1"
-                                    >
-                                        View on GitHub
-                                    </a>
-                                    <span className="hidden md:inline">•</span>
-                                    <a
-                                        href="https://buymeacoffee.com/tomspetter"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-[#58a6ff] hover:underline flex items-center gap-1"
-                                    >
-                                        ☕ Buy Me a Coffee
-                                    </a>
-                                    <span className="hidden md:inline">•</span>
-                                    <span className="text-gray-500">v1.1.1</span>
-                                </div>
-                                <p className="mb-2">
-                                    Made with ❤️ by Tom Spetter • Open Source (MIT License)
-                                </p>
-                                <p className="text-xs text-gray-500">
-                                    © {new Date().getFullYear()} Tom Spetter
-                                </p>
-                            </footer>
-                        </div>
-                    </div>
-                );
-            };
-
-            // Render different pages based on currentPage
-            if (currentPage === 'statistics') {
-                return <StatisticsPage />;
-            }
-
-            // Settings Page Component
-            const SettingsPage = () => {
-                const [currentPassword, setCurrentPassword] = useState('');
-                const [newPassword, setNewPassword] = useState('');
-                const [confirmPassword, setConfirmPassword] = useState('');
-                const [passwordError, setPasswordError] = useState('');
-                const [passwordSuccess, setPasswordSuccess] = useState('');
-                const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-                const [deletePassword, setDeletePassword] = useState('');
-                const [deleteError, setDeleteError] = useState('');
-                const [importFile, setImportFile] = useState(null);
-
-                const handleChangePassword = async (e) => {
-                    e.preventDefault();
-                    setPasswordError('');
-                    setPasswordSuccess('');
-
-                    // Validation
-                    if (newPassword.length < 8) {
-                        setPasswordError('New password must be at least 8 characters');
-                        return;
-                    }
-
-                    if (newPassword !== confirmPassword) {
-                        setPasswordError('New passwords do not match');
-                        return;
-                    }
-
-                    try {
-                        const response = await fetch('api/account.php?action=change_password', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                current_password: currentPassword,
-                                new_password: newPassword,
-                                csrf_token: csrfToken
-                            })
-                        });
-
-                        if (!response.ok) {
-                            const text = await response.text();
-                            console.error('Server response:', text);
-                            setPasswordError(`Server error: ${response.status}`);
-                            return;
-                        }
-
-                        const data = await response.json();
-
-                        if (data.success) {
-                            setPasswordSuccess('Password updated successfully!');
-                            setCurrentPassword('');
-                            setNewPassword('');
-                            setConfirmPassword('');
-                        } else {
-                            setPasswordError(data.error || 'Failed to update password');
-                        }
-                    } catch (err) {
-                        console.error('Password change error:', err);
-                        setPasswordError(`Network error: ${err.message}`);
-                    }
-                };
-
-                const handleDeleteAccount = async () => {
-                    setDeleteError('');
-
-                    try {
-                        const response = await fetch('api/account.php?action=delete_account', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                password: deletePassword,
-                                csrf_token: csrfToken
-                            })
-                        });
-
-                        const data = await response.json();
-
-                        if (data.success) {
-                            // Account deleted, log out
-                            logout();
-                        } else {
-                            setDeleteError(data.error || 'Failed to delete account');
-                        }
-                    } catch (err) {
-                        setDeleteError('Network error. Please try again.');
-                    }
-                };
-
-                const handleImportData = async () => {
-                    if (!importFile) return;
-
-                    const fileName = importFile.name.toLowerCase();
-                    const isCSV = fileName.endsWith('.csv');
-
-                    const reader = new FileReader();
-                    reader.onload = async (e) => {
-                        try {
-                            let data;
-
-                            if (isCSV) {
-                                // Parse CSV
-                                const csvText = e.target.result;
-                                const parsed = Papa.parse(csvText, { header: true });
-
-                                // Convert CSV back to our data format
-                                const habits = [];
-                                const habitData = {};
-                                const habitMap = new Map();
-
-                                parsed.data.forEach(row => {
-                                    if (!row['Habit ID']) return;
-
-                                    const habitId = parseInt(row['Habit ID']);
-
-                                    if (!habitMap.has(habitId)) {
-                                        habitMap.set(habitId, {
-                                            id: habitId,
-                                            name: row['Habit Name']
-                                        });
-                                        habitData[habitId] = {};
-                                    }
-
-                                    if (row['Date'] && row['Completed'] === 'true') {
-                                        habitData[habitId][row['Date']] = true;
-                                    }
-                                });
-
-                                data = {
-                                    habits: Array.from(habitMap.values()),
-                                    habitData: habitData
-                                };
-                            } else {
-                                // Parse JSON
-                                data = JSON.parse(e.target.result);
-                            }
-
-                            const response = await fetch('api/data.php?action=import', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    data: data,
-                                    csrf_token: csrfToken
-                                })
-                            });
-
-                            const result = await response.json();
-
-                            if (result.success) {
-                                alert('Data imported successfully!');
-                                loadData(); // Reload the data
-                                setImportFile(null);
-                            } else {
-                                alert(result.error || 'Failed to import data');
-                            }
-                        } catch (err) {
-                            console.error('Import error:', err);
-                            alert('Invalid file format: ' + err.message);
-                        }
-                    };
-                    reader.readAsText(importFile);
-                };
-
-                return (
-                    <div className="min-h-screen bg-[#0d1117]">
-                        <Navigation
-                            currentPage={currentPage}
-                            onNavigate={handleNavigate}
-                            isLoggedIn={isLoggedIn}
-                            onLogout={logout}
-                        />
-                        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                            {/* Header */}
-                            <div className="mb-6">
-                                <h1 className="text-3xl font-bold text-white mb-1">Settings</h1>
-                                <p className="text-gray-400 text-sm">Manage your account and preferences</p>
-                            </div>
-
-                            {/* Account Information */}
-                            <div className="bg-[#161b22] border border-[#30363d] rounded-lg p-5 mb-4">
-                                <h2 className="text-lg font-bold text-white mb-3">Account Information</h2>
-                                <div className="grid md:grid-cols-2 gap-3">
-                                    <div>
-                                        <label className="block text-gray-400 text-xs mb-1.5">Email</label>
-                                        <div className="bg-[#0d1117] border border-[#30363d] rounded px-3 py-2 text-white text-sm">
-                                            {email}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Change Password */}
-                            <div className="bg-[#161b22] border border-[#30363d] rounded-lg p-5 mb-4">
-                                <h2 className="text-lg font-bold text-white mb-3">Change Password</h2>
-                                <form onSubmit={handleChangePassword}>
-                                    <div className="grid md:grid-cols-3 gap-3 mb-3">
-                                        <div>
-                                            <label htmlFor="current-password" className="block text-gray-400 text-xs mb-1.5">
-                                                Current Password
-                                            </label>
-                                            <input
-                                                id="current-password"
-                                                type="password"
-                                                value={currentPassword}
-                                                onChange={(e) => setCurrentPassword(e.target.value)}
-                                                className="w-full px-3 py-2 text-sm bg-[#0d1117] border border-[#30363d] rounded text-white focus:outline-none focus:border-[#58a6ff] focus:ring-1 focus:ring-[#58a6ff]"
-                                                required
-                                            />
-                                        </div>
-                                        <div>
-                                            <label htmlFor="new-password" className="block text-gray-400 text-xs mb-1.5">
-                                                New Password
-                                            </label>
-                                            <input
-                                                id="new-password"
-                                                type="password"
-                                                value={newPassword}
-                                                onChange={(e) => setNewPassword(e.target.value)}
-                                                className="w-full px-3 py-2 text-sm bg-[#0d1117] border border-[#30363d] rounded text-white focus:outline-none focus:border-[#58a6ff] focus:ring-1 focus:ring-[#58a6ff]"
-                                                placeholder="Min 8 characters"
-                                                required
-                                            />
-                                        </div>
-                                        <div>
-                                            <label htmlFor="confirm-password" className="block text-gray-400 text-xs mb-1.5">
-                                                Confirm Password
-                                            </label>
-                                            <input
-                                                id="confirm-password"
-                                                type="password"
-                                                value={confirmPassword}
-                                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                                className="w-full px-3 py-2 text-sm bg-[#0d1117] border border-[#30363d] rounded text-white focus:outline-none focus:border-[#58a6ff] focus:ring-1 focus:ring-[#58a6ff]"
-                                                required
-                                            />
-                                        </div>
-                                    </div>
-                                    {passwordError && (
-                                        <p className="text-red-400 text-xs mb-2">{passwordError}</p>
-                                    )}
-                                    {passwordSuccess && (
-                                        <p className="text-green-400 text-xs mb-2">{passwordSuccess}</p>
-                                    )}
-                                    <button
-                                        type="submit"
-                                        className="px-4 py-2 text-sm bg-[#238636] hover:bg-[#2ea043] text-white font-semibold rounded transition-colors focus:outline-none focus:ring-2 focus:ring-[#2ea043]"
-                                    >
-                                        Update Password
-                                    </button>
-                                </form>
-                            </div>
-
-                            {/* Data Management */}
-                            <div className="bg-[#161b22] border border-[#30363d] rounded-lg p-5 mb-4">
-                                <h2 className="text-lg font-bold text-white mb-3">Data Management</h2>
-                                <div className="grid md:grid-cols-2 gap-4">
-                                    {/* Export */}
-                                    <div>
-                                        <div className="flex items-start gap-2 mb-2">
-                                            <DownloadIcon />
-                                            <div>
-                                                <h3 className="text-white font-semibold text-sm">Export Data</h3>
-                                                <p className="text-gray-400 text-xs mt-0.5">
-                                                    Download your habit data
-                                                </p>
-                                            </div>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <button
-                                                onClick={exportDataCSV}
-                                                className="w-full px-4 py-2 text-sm bg-[#238636] hover:bg-[#2ea043] text-white font-semibold rounded transition-colors focus:outline-none focus:ring-2 focus:ring-[#2ea043]"
-                                            >
-                                                Export as CSV
-                                            </button>
-                                            <button
-                                                onClick={exportDataJSON}
-                                                className="w-full px-4 py-2 text-sm bg-[#21262d] hover:bg-[#30363d] text-white font-semibold rounded transition-colors focus:outline-none focus:ring-2 focus:ring-[#58a6ff]"
-                                            >
-                                                Export as JSON
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    {/* Import */}
-                                    <div>
-                                        <div className="flex items-start gap-2 mb-2">
-                                            <UploadIcon />
-                                            <div>
-                                                <h3 className="text-white font-semibold text-sm">Import Data</h3>
-                                                <p className="text-gray-400 text-xs mt-0.5">
-                                                    Restore from CSV or JSON
-                                                </p>
-                                            </div>
-                                        </div>
-                                        <div className="flex gap-2">
-                                            <input
-                                                type="file"
-                                                accept=".csv,.json"
-                                                onChange={(e) => setImportFile(e.target.files[0])}
-                                                className="hidden"
-                                                id="import-file"
-                                            />
-                                            <label
-                                                htmlFor="import-file"
-                                                className="flex-1 px-4 py-2 text-sm bg-[#21262d] hover:bg-[#30363d] text-white font-semibold rounded transition-colors cursor-pointer text-center"
-                                            >
-                                                {importFile ? importFile.name.substring(0, 12) + '...' : 'Choose File'}
-                                            </label>
-                                            <button
-                                                onClick={handleImportData}
-                                                disabled={!importFile}
-                                                className="px-4 py-2 text-sm bg-[#238636] hover:bg-[#2ea043] text-white font-semibold rounded transition-colors focus:outline-none focus:ring-2 focus:ring-[#2ea043] disabled:opacity-50 disabled:cursor-not-allowed"
-                                            >
-                                                Import
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Danger Zone */}
-                            <div className="bg-[#161b22] border-2 border-[#da3633] rounded-lg p-5">
-                                <div className="flex items-start justify-between">
-                                    <div className="flex-1">
-                                        <h2 className="text-lg font-bold text-red-400 mb-1">⚠️ Danger Zone</h2>
-                                        <p className="text-gray-400 text-xs mb-3">
-                                            Permanently delete your account and all data. This cannot be undone.
-                                        </p>
-                                    </div>
-                                    <button
-                                        onClick={() => setDeleteConfirmOpen(true)}
-                                        className="px-4 py-2 text-sm bg-[#da3633] hover:bg-[#b92e2b] text-white font-semibold rounded transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 whitespace-nowrap ml-4"
-                                    >
-                                        Delete Account
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Delete Confirmation Modal */}
-                            {deleteConfirmOpen && (
-                                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                                    <div className="bg-[#161b22] border-2 border-[#da3633] rounded-lg p-6 max-w-md w-full">
-                                        <h2 className="text-2xl font-bold text-white mb-4">⚠️ Delete Account</h2>
-                                        <p className="text-gray-300 mb-4">
-                                            This will permanently delete your account and all your habit tracking data.
-                                            This action cannot be undone.
-                                        </p>
-                                        <p className="text-gray-300 mb-4">
-                                            Please enter your password to confirm:
-                                        </p>
-                                        <input
-                                            type="password"
-                                            value={deletePassword}
-                                            onChange={(e) => setDeletePassword(e.target.value)}
-                                            placeholder="Enter your password"
-                                            className="w-full px-4 py-3 bg-[#0d1117] border border-[#30363d] rounded-lg text-white mb-4 focus:outline-none focus:border-[#58a6ff] focus:ring-2 focus:ring-[#58a6ff]"
-                                        />
-                                        {deleteError && (
-                                            <p className="text-red-400 text-sm mb-4">{deleteError}</p>
-                                        )}
-                                        <div className="flex gap-3">
-                                            <button
-                                                onClick={() => {
-                                                    setDeleteConfirmOpen(false);
-                                                    setDeletePassword('');
-                                                    setDeleteError('');
-                                                }}
-                                                className="flex-1 px-4 py-3 bg-[#21262d] hover:bg-[#30363d] text-white font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#58a6ff]"
-                                            >
-                                                Cancel
-                                            </button>
-                                            <button
-                                                onClick={handleDeleteAccount}
-                                                className="flex-1 px-4 py-3 bg-[#da3633] hover:bg-[#b92e2b] text-white font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-red-500"
-                                            >
-                                                Delete Permanently
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Footer */}
-                            <footer className="mt-16 pt-8 border-t border-[#30363d] text-center text-gray-400 text-sm">
-                                <div className="flex flex-col md:flex-row justify-center items-center gap-4 mb-4">
-                                    <a
-                                        href="../privacy.html"
-                                        className="text-[#58a6ff] hover:underline"
-                                    >
-                                        Privacy Policy
-                                    </a>
-                                    <span className="hidden md:inline">•</span>
-                                    <a
-                                        href="../terms.html"
-                                        className="text-[#58a6ff] hover:underline"
-                                    >
-                                        Terms of Service
-                                    </a>
-                                    <span className="hidden md:inline">•</span>
-                                    <a
-                                        href="https://github.com/tomspetter/HabitTracker"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-[#58a6ff] hover:underline flex items-center gap-1"
-                                    >
-                                        View on GitHub
-                                    </a>
-                                    <span className="hidden md:inline">•</span>
-                                    <a
-                                        href="https://buymeacoffee.com/tomspetter"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-[#58a6ff] hover:underline flex items-center gap-1"
-                                    >
-                                        ☕ Buy Me a Coffee
-                                    </a>
-                                    <span className="hidden md:inline">•</span>
-                                    <span className="text-gray-500">v1.1.1</span>
-                                </div>
-                                <p className="mb-2">
-                                    Made with ❤️ by Tom Spetter • Open Source (MIT License)
-                                </p>
-                                <p className="text-xs text-gray-500">
-                                    © {new Date().getFullYear()} Tom Spetter
-                                </p>
-                            </footer>
-                        </div>
-                    </div>
-                );
-            };
+            if (currentPage === 'statistics') return <Statistics {...shared} />;
 
             if (currentPage === 'settings') {
-                return <SettingsPage />;
+                return (
+                    <Settings
+                        {...shared}
+                        email={email}
+                        csrfToken={csrfToken}
+                        onSaveNow={saveNow}
+                        onReload={loadData}
+                        onDeleted={() => { setNotice('Your account and all its data have been deleted.'); clearSession(); }}
+                    />
+                );
             }
 
             return (
                 <Tracker
-                    habits={habits}
-                    habitData={habitData}
-                    loadState={loadState}
+                    {...shared}
                     saveProblem={saveProblem}
                     onToggle={toggleDay}
                     onSaveHabits={updateHabits}
-                    onRetryLoad={() => { setLoadState('loading'); loadData(); }}
                     onRetrySave={saveNow}
-                    onNavigate={handleNavigate}
-                    onLogout={logout}
                 />
             );
         };

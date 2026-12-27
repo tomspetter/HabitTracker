@@ -31,23 +31,22 @@ Header always set Referrer-Policy "strict-origin-when-cross-origin"
 # ------------------------------------------------------------------------------
 # CONTENT SECURITY POLICY (CSP)
 # ------------------------------------------------------------------------------
-# Allows: self, Tailwind CDN, Umami analytics, inline styles (for Tailwind)
+# Allows: self, Umami analytics, inline styles
 #
 # Script sources:
 #   - 'self': Your own scripts (app-init.js)
-#   - 'unsafe-inline': Required for inline scripts (mobile menu, etc.)
-#   - cdn.tailwindcss.com: Tailwind CSS framework
+#   - 'unsafe-inline': Required for inline scripts (home page demo)
 #   - cloud.umami.is: Privacy-focused analytics (opt-in)
 #
 # Style sources:
 #   - 'self': Your own stylesheets
-#   - 'unsafe-inline': Required for Tailwind inline styles
+#   - 'unsafe-inline': Required for inline styles (home page demo, cookie banner)
 #
 # Connect sources:
 #   - 'self': AJAX requests to your API
 #   - cloud.umami.is: Analytics data collection
 #
-Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloud.umami.is; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
+Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloud.umami.is; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
 
 # ------------------------------------------------------------------------------
 # PERMISSIONS POLICY (formerly Feature-Policy)

@@ -27,7 +27,7 @@
     <link rel="canonical" href="https://chainofdots.com/" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="Tom Spetter Design" />
-    <meta name="theme-color" content="#0d1117" />
+    <meta name="theme-color" content="#fafaff" />
     <!-- ═══════════════════════════════════════════════════════════════════════
          🍪 COOKIE CONSENT - REQUIRED FOR GDPR/PIPEDA COMPLIANCE
          ═══════════════════════════════════════════════════════════════════════
@@ -42,306 +42,121 @@
 
          If you redesign the site, KEEP THIS SECTION INTACT.
          ═══════════════════════════════════════════════════════════════════════ -->
-    <script src="app-init.js"></script>
+    <script src="app-init.js?v=2"></script>
     <!-- ═══════════════════════════════════════════════════════════════════════
          END OF COOKIE CONSENT SECTION
          ═══════════════════════════════════════════════════════════════════════ -->
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-      body {
-        margin: 0;
-        padding: 0;
-      }
-    </style>
+    <link rel="stylesheet" href="site.css" />
   </head>
-  <body class="bg-[#0d1117] text-gray-300">
-    <!-- Navigation -->
-    <nav class="bg-[#161b22] border-b border-[#30363d]">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between items-center h-16">
-          <!-- Logo -->
-          <div class="flex items-center">
-            <a
-              href="/"
-              class="focus:outline-none focus:ring-2 focus:ring-[#58a6ff] rounded"
-            >
-              <img src="images/logo.svg" alt="ChainOfDots" class="h-10" />
-            </a>
-          </div>
-
-          <!-- Navigation Links -->
-          <div class="hidden md:flex items-center gap-1">
-            <a
-              href="/"
-              class="px-4 py-2 rounded-lg text-white bg-[#21262d] font-semibold"
-              >Home</a
-            >
-            <a
-              href="about.html"
-              class="px-4 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-[#21262d] transition-colors"
-              >About</a
-            >
-            <a
-              href="contact.html"
-              class="px-4 py-2 rounded-lg text-gray-300 hover:text-white hover:bg-[#21262d] transition-colors"
-              >Contact</a
-            >
-            <a
-              href="https://app.chainofdots.com/"
-              class="ml-2 px-6 py-2 bg-[#238636] hover:bg-[#2ea043] text-white font-semibold rounded-lg transition-colors"
-              >Launch App</a
-            >
-          </div>
-
-          <!-- Mobile menu button -->
-          <div class="md:hidden">
-            <button
-              id="mobile-menu-button"
-              class="text-gray-300 hover:text-white p-2 focus:outline-none focus:ring-2 focus:ring-[#58a6ff] rounded"
-              aria-label="Toggle menu"
-            >
-              <svg
-                id="menu-icon"
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <line x1="3" y1="12" x2="21" y2="12"></line>
-                <line x1="3" y1="6" x2="21" y2="6"></line>
-                <line x1="3" y1="18" x2="21" y2="18"></line>
-              </svg>
-              <svg
-                id="close-icon"
-                class="hidden"
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
-          </div>
+  <body>
+    <header class="top">
+      <a href="/"><img src="images/logo-dark.svg" alt="ChainOfDots home" /></a>
+      <nav aria-label="Main">
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
+        <a href="https://github.com/tomspetter/HabitTracker" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="phone" href="https://app.chainofdots.com/">Log in</a>
+      </nav>
+      <a class="btn line small login" href="https://app.chainofdots.com/">Log in</a>
+      <a class="btn small" href="https://app.chainofdots.com/#signup">Sign up free</a>
+    </header>
+    <main>
+      <section class="glow hero">
+        <h1>Link today to yesterday</h1>
+        <p>Tick off up to six daily habits and watch a year of dots join into chains. Free, open source, and no ads.</p>
+        <div class="cta"><a class="btn" href="https://app.chainofdots.com/#signup">Start your first chain</a></div>
+        <div class="tabs" id="tabs" role="group" aria-label="Try a sample habit"></div>
+        <div class="demo" id="demo">
+          <div><h2 id="name"></h2><p id="run" aria-live="polite"></p>
+            <button class="tick" id="tick"><i><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 17l7 7L26 9"/></svg></i><span id="word"></span></button></div>
+          <div class="two" id="two"></div>
         </div>
-      </div>
-
-      <!-- Mobile menu -->
-      <div
-        id="mobile-menu"
-        class="hidden md:hidden border-t border-[#30363d] bg-[#0d1117]"
-      >
-        <div class="px-2 pt-2 pb-3 space-y-1">
-          <a
-            href="/"
-            class="block w-full text-left px-4 py-3 rounded-lg bg-[#21262d] text-white font-semibold"
-            >Home</a
-          >
-          <a
-            href="about.html"
-            class="block w-full text-left px-4 py-3 rounded-lg text-gray-300 hover:text-white hover:bg-[#21262d] transition-colors"
-            >About</a
-          >
-          <a
-            href="contact.html"
-            class="block w-full text-left px-4 py-3 rounded-lg text-gray-300 hover:text-white hover:bg-[#21262d] transition-colors"
-            >Contact</a
-          >
-          <a
-            href="https://app.chainofdots.com/"
-            class="block w-full text-center px-4 py-3 bg-[#238636] hover:bg-[#2ea043] text-white font-semibold rounded-lg transition-colors"
-            >Launch App</a
-          >
-        </div>
-      </div>
-    </nav>
-
-    <!-- Hero Section -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-      <div class="text-center mb-16">
-        <h1 class="text-5xl md:text-6xl font-bold text-white mb-6">
-          Simple Habit Tracking
-        </h1>
-        <p class="text-xl md:text-2xl text-gray-400 mb-8 max-w-3xl mx-auto">
-          A beautiful, minimalist, open-source habit tracker with a
-          year-at-a-glance view. Track up to 6 daily habits with color-coded
-          dots.
-        </p>
-        <div class="flex flex-col sm:flex-row gap-4 justify-center">
-          <a
-            href="https://app.chainofdots.com/"
-            class="px-8 py-4 bg-[#238636] hover:bg-[#2ea043] text-white text-lg font-semibold rounded-lg transition-colors"
-          >
-            Launch App
-          </a>
-          <a
-            href="https://github.com/tomspetter/HabitTracker"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="px-8 py-4 bg-[#21262d] hover:bg-[#30363d] text-white text-lg font-semibold rounded-lg transition-colors"
-          >
-            View on GitHub
-          </a>
-        </div>
-      </div>
-
-      <!-- Screenshot -->
-      <div class="mb-16">
-        <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-4 sm:p-8">
-          <img
-            src="images/preview.png"
-            alt="ChainOfDots Preview"
-            class="w-full rounded-lg shadow-2xl"
-          />
-        </div>
-      </div>
-
-      <!-- Features Grid -->
-      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-16">
-        <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-6">
-          <div class="text-3xl mb-4">📅</div>
-          <h3 class="text-xl font-bold text-white mb-2">Year-at-a-Glance</h3>
-          <p class="text-gray-400">
-            365-day calendar grid showing your entire year of habit tracking at
-            once.
-          </p>
-        </div>
-
-        <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-6">
-          <div class="text-3xl mb-4">🌈</div>
-          <h3 class="text-xl font-bold text-white mb-2">Color-Coded Habits</h3>
-          <p class="text-gray-400">
-            Track up to 6 habits with beautiful rainbow colors for easy
-            identification.
-          </p>
-        </div>
-
-        <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-6">
-          <div class="text-3xl mb-4">🔥</div>
-          <h3 class="text-xl font-bold text-white mb-2">Streak Tracking</h3>
-          <p class="text-gray-400">
-            Monitor your current streak and best streak for each habit.
-          </p>
-        </div>
-
-        <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-6">
-          <div class="text-3xl mb-4">📊</div>
-          <h3 class="text-xl font-bold text-white mb-2">
-            Statistics & Analytics
-          </h3>
-          <p class="text-gray-400">
-            View completion rates, progress bars, and insights for all your
-            habits.
-          </p>
-        </div>
-
-        <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-6">
-          <div class="text-3xl mb-4">🔒</div>
-          <h3 class="text-xl font-bold text-white mb-2">Secure & Private</h3>
-          <p class="text-gray-400">
-            AES-256 encryption for habit names, bcrypt password hashing, CSRF
-            protection, and rate limiting.
-          </p>
-        </div>
-
-        <div class="bg-[#161b22] border border-[#30363d] rounded-lg p-6">
-          <div class="text-3xl mb-4">💾</div>
-          <h3 class="text-xl font-bold text-white mb-2">Export Your Data</h3>
-          <p class="text-gray-400">
-            Download your habit data as CSV or JSON. Import anytime.
-          </p>
-        </div>
-      </div>
-
-      <!-- CTA Section -->
-      <div
-        class="bg-[#161b22] border border-[#30363d] rounded-lg p-12 text-center"
-      >
-        <h2 class="text-3xl md:text-4xl font-bold text-white mb-4">
-          Ready to build better habits?
-        </h2>
-        <p class="text-xl text-gray-400 mb-8">
-          Get started with ChainOfDots today. Free and open source.
-        </p>
-        <a
-          href="https://app.chainofdots.com/"
-          class="inline-block px-8 py-4 bg-[#238636] hover:bg-[#2ea043] text-white text-lg font-semibold rounded-lg transition-colors"
-        >
-          Launch App
-        </a>
-        <a
-          href="https://github.com/tomspetter/HabitTracker"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-block px-8 py-4 bg-[#21262d] hover:bg-[#30363d] text-white text-lg font-semibold rounded-lg transition-colors"
-        >
-          View on GitHub
-        </a>
-      </div>
+      </section>
+      <section class="wrap show">
+        <div><h2 class="big">A whole year, one dot at a time</h2><div class="list" id="list">
+          <button>See every habit together<span>Each day is a small wheel, with a slice for every habit you finished.</span></button>
+          <button>Know what's sticking<span>Compare your habits over the last 7 days, 30 days or full year.</span></button>
+          <button>Forgot to tick something off?<span>Pick any past day and fill in what you did.</span></button></div></div>
+        <div class="stage" id="stage"></div>
+      </section>
+      <section class="private"><div class="wrap">
+        <div><h2 class="big">What you're working on is your business</h2><p>Habit names can be personal, so they're encrypted before they're saved to our database.</p>
+          <ul class="facts"><li>No ads</li><li>Download your data as CSV or JSON</li><li>Delete your account whenever you like</li><li>Open source, so anyone can check the code</li></ul></div>
+        <div class="secret"><div><p>What you see</p><strong>No wine tonight</strong></div><div><p>What our database stores</p><strong>NegRTHj9FYF3l4OhKa/hKaj+/FPAL6XFVGZvXjoRmtU=</strong></div></div>
+      </div></section>
+      <section class="end"><h2 class="big">Today can be day one</h2><p>Pick one habit. You can add more later.</p><a class="btn" href="https://app.chainofdots.com/#signup">Start your first chain</a></section>
     </main>
-
-    <!-- Footer -->
-    <footer
-      class="mt-16 py-8 border-t border-[#30363d] text-center text-gray-400 text-sm"
-    >
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div
-          class="flex flex-col sm:flex-row justify-center items-center gap-3 mb-3"
-        >
-          <a href="privacy.html" class="text-[#58a6ff] hover:underline">
-            Privacy Policy
-          </a>
-          <span class="hidden sm:inline">•</span>
-          <a href="terms.html" class="text-[#58a6ff] hover:underline">
-            Terms of Service
-          </a>
-          <span class="hidden sm:inline">•</span>
-          <a
-            href="https://github.com/tomspetter/HabitTracker"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-[#58a6ff] hover:underline"
-          >
-            View on GitHub
-          </a>
-          <span class="hidden sm:inline">•</span>
-          <a
-            href="https://buymeacoffee.com/tomspetter"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-[#58a6ff] hover:underline"
-          >
-            ☕ Buy Me a Coffee
-          </a>
-        </div>
-        <p class="text-xs text-gray-500">
-          © 2025 Tom Spetter • Open Source (MIT)
-        </p>
+    <footer>
+      <div class="wrap">
+        <span>Made by Tom Spetter. Open source under the MIT license.</span>
+        <nav aria-label="Footer">
+          <a href="about.html">About</a>
+          <a href="contact.html">Contact</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+          <a href="https://github.com/tomspetter/HabitTracker" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://buymeacoffee.com/tomspetter" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
+        </nav>
       </div>
     </footer>
-
-    <!-- Mobile Menu Script -->
+    <script src="site.js"></script>
     <script>
-      const mobileMenuButton = document.getElementById("mobile-menu-button");
-      const mobileMenu = document.getElementById("mobile-menu");
-      const menuIcon = document.getElementById("menu-icon");
-      const closeIcon = document.getElementById("close-icon");
+// Sample habits for the demo. Nothing here is saved.
+const DAY = 86400000;
+const now = new Date();
+const TODAY = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+const DAYS = 366; // index 0 = today, 1 = yesterday, ...
+const dateOf = i => new Date(TODAY - i * DAY);
+const fmt = (i, o) => dateOf(i).toLocaleDateString('en-CA', { timeZone: 'UTC', ...o });
+const longDate = i => fmt(i, { weekday: 'long', month: 'long', day: 'numeric' });
 
-      mobileMenuButton.addEventListener("click", () => {
-        mobileMenu.classList.toggle("hidden");
-        menuIcon.classList.toggle("hidden");
-        closeIcon.classList.toggle("hidden");
-      });
+function sample(seed, rate, streak, doneToday) {
+  let s = seed;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const d = Array.from({ length: DAYS }, () => rnd() < rate);
+  for (let i = 1; i <= streak; i++) d[i] = true;
+  d[streak + 1] = false;
+  d[0] = doneToday;
+  return d;
+}
+const HABITS = [
+  { name: 'Exercise', color: 'var(--red)', days: sample(11, .72, 6, true) },
+  { name: 'Read', color: 'var(--orange)', days: sample(207, .84, 23, false) },
+  { name: 'Meditate', color: 'var(--yellow)', days: sample(3301, .6, 0, false) },
+  { name: 'Write', color: 'var(--green)', days: sample(48271, .75, 9, false) },
+];
+// An unticked today doesn't break a streak until the day is over.
+function streak(h) { let i = h.days[0] ? 0 : 1, n = 0; while (h.days[i++]) n++; return n; }
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function streakText(h) {
+  const n = streak(h);
+  if (!n) return 'Start a new chain today';
+  return n === 1 ? '1 day so far' : `${n} days in a row`;
+}
+const $ = id => document.getElementById(id); let picked = 1, tab = 0;
+const wheel = i => `conic-gradient(${HABITS.map((h, k) => `${h.days[i] ? h.color : 'var(--empty)'} ${k * 25}% ${(k + 1) * 25}%`).join(',')})`;
+function month(m, h) {
+  const f = new Date(Date.UTC(now.getFullYear(), now.getMonth() - m, 1)), y = f.getUTCFullYear(), mo = f.getUTCMonth(), len = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate(), lead = (f.getUTCDay() + 6) % 7;
+  let s = `<div><h3>${f.toLocaleDateString('en-CA', { timeZone: 'UTC', month: h ? 'long' : 'short' })}</h3><div class="days">`;
+  for (let d = 1; d <= len; d++) { const i = Math.round((TODAY - Date.UTC(y, mo, d)) / DAY), c = ['day'], D = h && h.days;
+    if (i < 0) c.push('off'); if ((lead + d) % 7 === 0 || d === len) c.push('edge-r'); if ((lead + d) % 7 === 1 || d === 1) c.push('edge-l');
+    if (D && i > 0 && D[i] && D[i - 1]) c.push('next'); if (D && i >= 0 && D[i] && D[i + 1]) c.push('prev');
+    s += `<span class="${c.join(' ')}" style="${d === 1 ? `grid-column-start:${lead + 1};` : ''}${i < 0 ? '' : `--fill:${h ? (D[i] ? h.color : 'var(--empty)') : wheel(i)}`}"></span>`; }
+  return s + '</div></div>';
+}
+$('tabs').innerHTML = HABITS.map((h, k) => `<button data-k="${k}" aria-label="${h.name}" style="--c:${h.color}"></button>`).join('');
+function demo() { const h = HABITS[picked]; $('demo').style.setProperty('--c', h.color); $('name').textContent = h.name; $('run').textContent = streakText(h);
+  $('tick').setAttribute('aria-pressed', h.days[0]); $('word').textContent = h.days[0] ? 'Done today' : 'Tap when you\u2019ve done it';
+  $('two').innerHTML = month(0, h) + month(1, h); [...$('tabs').children].forEach((b, k) => b.setAttribute('aria-pressed', k === picked)); }
+function stage() { [...$('list').children].forEach((b, k) => b.setAttribute('aria-pressed', k === tab)); const pct = h => Math.round(h.days.slice(0, 30).filter(Boolean).length / 30 * 100);
+  $('stage').innerHTML = [() => `<div class="pane"><div class="twelve">${Array.from({ length: 12 }, (_, m) => month(m)).join('')}</div></div>`,
+    () => `<div class="pane"><h3>Last 30 days</h3><div class="bars">${HABITS.map(h => `<section><div><span>${h.name}</span><span>${pct(h)}%</span></div><i><b style="width:${pct(h)}%;background:${h.color}"></b></i></section>`).join('')}</div></div>`,
+    () => `<div class="pane"><h3>${longDate(3)}</h3><div class="fix">${HABITS.map(h => `<div class="${h.days[3] ? 'on' : ''}" style="--c:${h.color}"><i></i>${h.name}</div>`).join('')}</div></div>`][tab](); }
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { picked = +b.dataset.k; demo(); } };
+$('tick').onclick = () => { const d = HABITS[picked].days; d[0] = !d[0]; demo(); };
+$('list').onclick = e => { const b = e.target.closest('button'); if (b) { tab = [...$('list').children].indexOf(b); stage(); } };
+demo(); stage();
     </script>
   </body>
 </html>

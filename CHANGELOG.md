@@ -5,6 +5,23 @@ All notable changes to ChainOfDots will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-27
+
+### Changed
+- **New design** for the whole app and website, with days in a row linked into chains
+- The year view shows the latest month first, and habit names stay in reach while scrolling
+- Habits can be added, renamed, reordered, recolored and deleted
+- Restoring from a file shows what is in it and asks before replacing anything
+- Tailwind CSS is no longer used
+
+### Fixed
+- Analytics loaded before anyone accepted it. It is now opt-in, and the banner also appears in the app
+- Restoring a backup that contained ticked days always failed
+- Failed logins now lock an account for 15 minutes after 5 attempts (run `app/migrations/2026-12-27-login-attempts-unique-email.sql`)
+- A failed load could be followed by a save that replaced someone's habits with blank ones
+- "Last 7 days" counted 8 days, and "Last 30 days" counted 31
+- Privacy and Terms links in the app led to a missing page
+
 ## [1.1.1] - 2025-01-11
 
 ### Added - SEO Optimization
