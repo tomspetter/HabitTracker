@@ -20,6 +20,24 @@ No installation needed to try it out!
 
 ![Habit Tracker Preview](images/preview.png)
 
+## Screenshots
+
+**Today, at a glance** — tick a habit and the day joins the chain.
+
+![ChainOfDots tracker](docs/screenshots/tracker.png)
+
+**A year of chains** — for one habit, days in a row link up, and missed days stay as small dots.
+
+![One habit across a year](docs/screenshots/year.png)
+
+**Every habit together** — each day is a wheel with a slice for every habit you finished.
+
+![All habits as daily wheels](docs/screenshots/wheels.png)
+
+**Statistics** — completion, current and longest chains, over 7 days, 30 days or the whole year.
+
+![Statistics](docs/screenshots/stats.png)
+
 ## Features
 
 ### Core Tracking
@@ -53,13 +71,13 @@ No installation needed to try it out!
 - **CSRF Protection**: Protected against cross-site request forgery attacks
 - **Rate Limiting**: Login attempt limiting to prevent brute force attacks (5 attempts, 15-min lockout)
 - **Input Validation**: Length limits and sanitization on all user inputs (email, passwords, habit names)
-- **Security Headers**: X-Frame-Options, CSP, X-XSS-Protection, Permissions-Policy
+- **Security Headers**: X-Frame-Options, CSP, HSTS, Permissions-Policy
 - **Code Expiration**: Verification codes expire after 15 minutes
-- **Attempt Limiting**: Maximum 5 attempts per verification code
+- **Attempt Limiting**: Maximum 5 code attempts per address per 15 minutes (requesting new codes does not reset the count)
 - **Session Management**: 1-hour session timeout with automatic renewal
 - **Server-Side Storage**: All data stored securely on the server (no localStorage)
 - **Protected Data Directory**: `.htaccess` blocks direct file access
-- **Email Enumeration Prevention**: Password reset doesn't reveal if email exists
+- **Account Enumeration Prevention**: Sign-up, login and password reset don't reveal whether an account exists
 - **GDPR/PIPEDA Compliant**: Cookie consent, privacy policy, data export/deletion rights
 
 ### Design
@@ -381,19 +399,21 @@ See [docs/SECURITY.md](docs/SECURITY.md) for complete security documentation.
 - Password length validation (8-72 characters)
 
 ### Attack Prevention
-- CSRF token protection on all state-changing requests
+- CSRF token protection on all state-changing requests, plus SameSite=Strict cookies
 - Login rate limiting (5 attempts, 15-minute lockout)
 - Verification code rate limiting (60-second resend cooldown)
 - Code expiration (15 minutes for verification, 15 minutes for reset tokens)
 - Code reuse prevention (marked as used after verification)
-- Maximum attempt limiting (5 attempts per verification code)
+- Maximum 5 code attempts per address per 15 minutes (new codes do not reset it)
 - Email enumeration prevention (password reset doesn't reveal if user exists)
 - Input validation (email length, habit name length, color values, payload size limits)
 - SQL injection protection (prepared statements throughout)
+- CSV / formula injection protection (habit names starting with `=` `+` `-` `@` are escaped in exports)
+- API restricted to GET, POST and HEAD; a `security.txt` points reporters to the contact page
 
 ### Security Headers
 - **X-Frame-Options**: Prevents clickjacking attacks
-- **X-XSS-Protection**: Enables browser XSS filter
+- **X-XSS-Protection**: Set to `0` — this deprecated filter is turned off in favour of CSP
 - **X-Content-Type-Options**: Prevents MIME sniffing
 - **Referrer-Policy**: Controls referrer information leakage
 - **Content-Security-Policy**: Restricts resource loading to trusted sources
@@ -406,7 +426,7 @@ See [docs/SECURITY.md](docs/SECURITY.md) for complete security documentation.
 - Sensitive file access blocked (.env, .git, .log, .sql, .md files)
 - Server-side storage only (no localStorage for sensitive data)
 - Request payload size limits (1MB max)
-- Habit limits (10 max habits, 5000 max entries per save)
+- Habit limits (6 habits in the app, 25,000 max entries per save)
 
 ### GDPR/PIPEDA Compliance
 - **Cookie Consent Banner**: Opt-in/opt-out for analytics cookies
@@ -478,7 +498,7 @@ See [docs/SECURITY.md](docs/SECURITY.md) for full security details and [privacy.
 
 ### Backend
 
-- PHP 8.3+ with OpenSSL and PDO MySQL extensions
+- PHP 7.4+ with OpenSSL and PDO MySQL extensions (developed on 8.1)
 - MySQL 5.7+ database with AES-256-CBC encryption
 - Session-based authentication
 - Server-side habit name encryption
@@ -503,7 +523,7 @@ ChainOfDots/
 │   ├── app-init.js     # Copy of the cookie consent banner
 │   ├── config.php      # Configuration, encryption, and database functions
 │   ├── security.php    # Sessions, rate limits and input checks
-│   ├── schema.sql      # MySQL database schema (NOT IN GIT)
+│   ├── schema.sql      # MySQL database schema
 │   ├── verification_helpers.php  # Email verification helpers
 │   ├── email_service.php         # Email sending service
 │   ├── email_config.php          # Email API configuration (NOT IN GIT)
