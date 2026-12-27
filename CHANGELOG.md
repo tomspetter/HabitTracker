@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - HSTS tells browsers to stick to HTTPS; the deprecated X-XSS-Protection header is turned off
 - The API only answers GET, POST and HEAD
 - Added a security.txt for reporting problems
+- Pinned the bcrypt cost so a PHP upgrade can't change password hashing or create a login-timing tell; old hashes migrate on login
 
 ### Search and sharing
 - New favicon, a page for broken links, and shorter titles and descriptions

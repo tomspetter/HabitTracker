@@ -202,6 +202,13 @@ define('LOGIN_LOCKOUT_TIME', 900); // 15 minutes in seconds
 define('MAX_HABITS', 10);     // the app itself stops at 6
 define('MAX_ENTRIES', 25000); // over ten years of six daily habits
 
+// Pin the bcrypt work factor so a PHP upgrade can't silently change it. PHP 8.4
+// raised the default from 10 to 12; keeping it fixed keeps every account's hash
+// the same cost, so a wrong-password login takes the same time whether or not
+// the account exists (no timing-based account enumeration). Raise this only on
+// purpose: rehash-on-login then migrates existing accounts as they sign in.
+define('BCRYPT_COST', 10);
+
 require_once __DIR__ . '/security.php';
 
 // Never show PHP errors to visitors: they go to the server log instead

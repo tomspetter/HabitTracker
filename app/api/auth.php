@@ -54,7 +54,7 @@ if ($action === 'register') {
     }
     requireEmailAllowance($email);
 
-    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    $passwordHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => BCRYPT_COST]);
     $existing = getUserByEmail($email);
 
     // Same response either way, so this can't be used to find out who has an account
@@ -197,6 +197,18 @@ if ($action === 'login') {
     }
 
     clearTries('login', $email);
+
+    // If this account's hash is at a different cost (e.g. made before the cost was
+    // pinned), quietly bring it to the pinned cost now that we have the password.
+    if (password_needs_rehash($user['password_hash'], PASSWORD_BCRYPT, ['cost' => BCRYPT_COST])) {
+        try {
+            getDBConnection()->prepare("UPDATE users SET password_hash = :h WHERE id = :id")
+                ->execute([':h' => password_hash($password, PASSWORD_BCRYPT, ['cost' => BCRYPT_COST]), ':id' => $user['id']]);
+        } catch (Exception $e) {
+            error_log('Password rehash failed: ' . $e->getMessage());
+        }
+    }
+
     $token = startUserSession($user);
 
     echo json_encode([
@@ -352,7 +364,7 @@ if ($action === 'reset-password') {
         ");
 
         $stmt->execute([
-            ':password_hash' => password_hash($newPassword, PASSWORD_DEFAULT),
+            ':password_hash' => password_hash($newPassword, PASSWORD_BCRYPT, ['cost' => BCRYPT_COST]),
             ':email' => $email
         ]);
 

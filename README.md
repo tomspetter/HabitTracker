@@ -498,7 +498,7 @@ See [docs/SECURITY.md](docs/SECURITY.md) for full security details and [privacy.
 
 ### Backend
 
-- PHP 7.4+ with OpenSSL and PDO MySQL extensions (developed on 8.1)
+- PHP 7.4+ with OpenSSL and PDO MySQL extensions (runs on 7.4 through 8.4)
 - MySQL 5.7+ database with AES-256-CBC encryption
 - Session-based authentication
 - Server-side habit name encryption

@@ -71,7 +71,7 @@ if ($action === 'change_password') {
         }
 
         // Update password
-        $newPasswordHash = password_hash($newPassword, PASSWORD_DEFAULT);
+        $newPasswordHash = password_hash($newPassword, PASSWORD_BCRYPT, ['cost' => BCRYPT_COST]);
         $stmt = $pdo->prepare("
             UPDATE users
             SET password_hash = :password_hash
