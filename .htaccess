@@ -28,8 +28,8 @@ Header always set X-Frame-Options "DENY"
 # ------------------------------------------------------------------------------
 # XSS PROTECTION
 # ------------------------------------------------------------------------------
-# Enables browser's built-in XSS filter (legacy, but doesn't hurt)
-Header always set X-XSS-Protection "1; mode=block"
+# The old XSS filter is deprecated and can introduce bugs; disable it and rely on CSP.
+Header always set X-XSS-Protection "0"
 
 # ------------------------------------------------------------------------------
 # MIME SNIFFING PROTECTION
@@ -72,9 +72,9 @@ Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), 
 # ------------------------------------------------------------------------------
 # FORCE HTTPS (Optional - uncomment if you have SSL certificate)
 # ------------------------------------------------------------------------------
-# Tells browsers to always use HTTPS for 1 year (31536000 seconds)
-# IMPORTANT: Only uncomment this once SSL is working!
-# Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+# Tells browsers to always use HTTPS for 1 year, so the first request can't be
+# downgraded. No includeSubDomains, in case a cPanel/webmail subdomain lacks a cert.
+Header always set Strict-Transport-Security "max-age=31536000"
 
 # ------------------------------------------------------------------------------
 # DIRECTORY BROWSING

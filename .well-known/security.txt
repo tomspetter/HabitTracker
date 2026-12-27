@@ -1,0 +1,5 @@
+# How to report a security problem with ChainOfDots
+Contact: https://chainofdots.com/contact.html
+Expires: 2027-12-27T00:00:00Z
+Preferred-Languages: en
+Canonical: https://chainofdots.com/.well-known/security.txt

@@ -319,6 +319,16 @@ if ($action === 'export') {
             }
         }
 
+        // Stop a habit name like "=cmd|..." from running as a formula when the CSV
+        // is opened in Excel or Sheets (CSV / formula injection).
+        $csvSafe = function ($value) {
+            $value = (string)$value;
+            if ($value !== '' && strpos("=+-@\t\r", $value[0]) !== false) {
+                return "'" . $value;
+            }
+            return $value;
+        };
+
         if ($format === 'csv') {
             // Export as CSV
             $csvData = [];
@@ -331,7 +341,7 @@ if ($action === 'export') {
 
                 foreach ($dates as $date => $completed) {
                     if ($completed) {
-                        $csvData[] = [$habitId, $habitName, $date, 'true'];
+                        $csvData[] = [$habitId, $csvSafe($habitName), $date, 'true'];
                     }
                 }
             }

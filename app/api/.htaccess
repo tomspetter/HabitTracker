@@ -3,8 +3,8 @@
 # Prevent clickjacking
 Header always set X-Frame-Options "DENY"
 
-# Enable XSS protection
-Header always set X-XSS-Protection "1; mode=block"
+# Deprecated XSS filter disabled; CSP does the real work.
+Header always set X-XSS-Protection "0"
 
 # Prevent MIME sniffing
 Header always set X-Content-Type-Options "nosniff"
@@ -15,9 +15,14 @@ Header always set Referrer-Policy "strict-origin-when-cross-origin"
 # Content Security Policy (adjust as needed)
 Header always set Content-Security-Policy "default-src 'self'"
 
-# Only allow POST requests to auth.php and data.php (except for GET check action)
+# Only GET, POST and HEAD reach the API. LimitExcept is unreliable under LiteSpeed,
+# so a rewrite rule enforces it and returns 405 for anything else.
+RewriteEngine On
+RewriteCond %{REQUEST_METHOD} !^(GET|POST|HEAD)$
+RewriteRule .* - [R=405,L]
+
 <FilesMatch "\.(php)$">
-    <LimitExcept GET POST>
+    <LimitExcept GET POST HEAD>
         Require all denied
     </LimitExcept>
 </FilesMatch>

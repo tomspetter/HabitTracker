@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restoring from a file shows what is in it and asks before replacing anything
 - Tailwind CSS is no longer used
 
+### Security
+- Habit names that start with =, +, - or @ are escaped in CSV exports, so they can't run as spreadsheet formulas
+- HSTS tells browsers to stick to HTTPS; the deprecated X-XSS-Protection header is turned off
+- The API only answers GET, POST and HEAD
+- Added a security.txt for reporting problems
+
 ### Search and sharing
 - New favicon, a page for broken links, and shorter titles and descriptions
 - `http://` and `www.` addresses redirect to the main secure address
