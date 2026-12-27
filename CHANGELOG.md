@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Search and sharing
 - New favicon, a page for broken links, and shorter titles and descriptions
 - `http://` and `www.` addresses redirect to the main secure address
+- Shared links to the app show a preview, and the preview image matches the new design
 - The home page describes the app to search engines, and the sitemap lists only the website
 
 ### Accessibility
