@@ -79,7 +79,7 @@ function recordLoginAttempt($email, $success) {
             ON DUPLICATE KEY UPDATE
                 attempt_count = attempt_count + 1,
                 last_attempt_at = NOW(),
-                locked_until = IF(attempt_count + 1 >= :max_attempts,
+                locked_until = IF(attempt_count >= :max_attempts,
                     DATE_ADD(NOW(), INTERVAL :lockout_seconds SECOND),
                     NULL)
         ");

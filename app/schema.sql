@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS login_attempts (
     attempt_count INT DEFAULT 1,
     last_attempt_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     locked_until TIMESTAMP NULL,
-    INDEX idx_email (email),
+    UNIQUE KEY unique_email (email),  -- One row per email, required for lockout counting
     INDEX idx_locked (email, locked_until)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

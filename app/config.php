@@ -28,6 +28,11 @@
 
 define('APP_VERSION', '1.1.1');
 
+// Load local development settings if present (git-ignored)
+if (file_exists(__DIR__ . '/config.local.php')) {
+    require_once __DIR__ . '/config.local.php';
+}
+
 // ============================================================================
 // DATABASE CONFIGURATION
 // ============================================================================
