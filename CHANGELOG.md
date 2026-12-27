@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restoring from a file shows what is in it and asks before replacing anything
 - Tailwind CSS is no longer used
 
+### Search and sharing
+- New favicon, a page for broken links, and shorter titles and descriptions
+- `http://` and `www.` addresses redirect to the main secure address
+- The home page describes the app to search engines, and the sitemap lists only the website
+
 ### Accessibility
 - Keyboard and screen reader users keep their place when screens change, dialogs close, or habits are moved
 - Missed days are small dots and empty circles have an outline, so nothing relies on color alone

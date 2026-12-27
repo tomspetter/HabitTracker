@@ -3,30 +3,69 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ChainOfDots - Free Habit Tracker with Year Calendar View | Privacy-Focused & No Ads</title>
+    <title>Free Habit Tracker with a Year Calendar | ChainOfDots</title>
     <meta
       name="description"
-      content="Free forever habit tracker with GitHub-style year calendar. Track 6 habits with encrypted data, no ads, no tracking. Privacy-first, open source alternative to Loop & Habitica."
+      content="Free habit tracker that shows your whole year at a glance. Track up to six habits, with encrypted names, no ads, and analytics only if you agree."
     />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://chainofdots.com/" />
     <meta property="og:title" content="ChainOfDots - Free Privacy-Focused Habit Tracker" />
-    <meta property="og:description" content="Free habit tracking with year-at-a-glance calendar view. Your data stays encrypted and private. No ads, no tracking, free forever." />
+    <meta property="og:description" content="Free habit tracker that shows your whole year at a glance. Track up to six habits, with encrypted names, no ads, and analytics only if you agree." />
     <meta property="og:image" content="https://chainofdots.com/images/preview.png" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="https://chainofdots.com/" />
     <meta name="twitter:title" content="ChainOfDots - Free Privacy-Focused Habit Tracker" />
-    <meta name="twitter:description" content="Free habit tracking with year-at-a-glance calendar view. Your data stays encrypted and private. No ads, no tracking, free forever." />
+    <meta name="twitter:description" content="Free habit tracker that shows your whole year at a glance. Track up to six habits, with encrypted names, no ads, and analytics only if you agree." />
     <meta name="twitter:image" content="https://chainofdots.com/images/preview.png" />
 
     <!-- Additional SEO -->
     <link rel="canonical" href="https://chainofdots.com/" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="Tom Spetter Design" />
+    <link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <!-- Tells search engines this is a free web app -->
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "name": "ChainOfDots",
+      "url": "https://chainofdots.com/"
+    },
+    {
+      "@type": "WebApplication",
+      "name": "ChainOfDots",
+      "url": "https://chainofdots.com/",
+      "description": "Free habit tracker that shows your whole year at a glance. Track up to six habits, with encrypted names, no ads, and analytics only if you agree.",
+      "applicationCategory": "LifestyleApplication",
+      "operatingSystem": "Any",
+      "browserRequirements": "Requires JavaScript",
+      "image": "https://chainofdots.com/images/preview.png",
+      "isAccessibleForFree": true,
+      "license": "https://opensource.org/license/mit",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Tom Spetter",
+        "url": "https://tomspetter.com/"
+      }
+    }
+  ]
+}
+    </script>
     <meta name="theme-color" content="#fafaff" />
     <!-- ═══════════════════════════════════════════════════════════════════════
          🍪 COOKIE CONSENT - REQUIRED FOR GDPR/PIPEDA COMPLIANCE
@@ -89,7 +128,7 @@
     </main>
     <footer>
       <div class="wrap">
-        <span>Made by Tom Spetter. Open source under the MIT license.</span>
+        <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Open source under the MIT license.</span>
         <nav aria-label="Footer">
           <a href="about.html">About</a>
           <a href="contact.html">Contact</a>

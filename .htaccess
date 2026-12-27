@@ -5,6 +5,21 @@
 # API endpoints have separate headers in app/api/.htaccess
 
 # ------------------------------------------------------------------------------
+# ONE SECURE ADDRESS
+# ------------------------------------------------------------------------------
+# Sends www. to the main address, and http to https. /.well-known/ is left alone
+# because hosts use it to renew the security certificate.
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L,NE]
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteCond %{HTTP_HOST} !^(localhost|127\.)
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
+
+# ------------------------------------------------------------------------------
 # CLICKJACKING PROTECTION
 # ------------------------------------------------------------------------------
 # Prevents site from being loaded in iframes (clickjacking attacks)
@@ -84,8 +99,6 @@ RedirectMatch 404 "/\.(?!well-known/)"
 </FilesMatch>
 
 # ------------------------------------------------------------------------------
-# ERROR PAGES (Optional - customize as needed)
+# ERROR PAGES
 # ------------------------------------------------------------------------------
-# ErrorDocument 404 /404.html
-# ErrorDocument 403 /403.html
-# ErrorDocument 500 /500.html
+ErrorDocument 404 /404.html
