@@ -29,6 +29,7 @@
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <link rel="stylesheet" href="tracker.css">
     <style>
         body {
             margin: 0;
@@ -41,26 +42,6 @@
 
     <script type="text/babel">
         const { useState, useEffect } = React;
-
-        const CheckIcon = () => (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-        );
-
-        const PlusIcon = () => (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="12" y1="5" x2="12" y2="19"></line>
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-        );
-
-        const TrashIcon = () => (
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
-        );
 
         const DownloadIcon = () => (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -814,59 +795,450 @@
             );
         };
 
+        // ====================================================================
+        // DATES, STREAKS AND COLOURS
+        // Days are 'YYYY-MM-DD' strings, the same keys the API uses.
+        // ====================================================================
+        const localDayKey = (date = new Date()) =>
+            `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+        const addDays = (key, n) => {
+            const d = new Date(`${key}T00:00:00Z`);
+            d.setUTCDate(d.getUTCDate() + n);
+            return d.toISOString().slice(0, 10);
+        };
+
+        const formatDay = (key, options) =>
+            new Date(`${key}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
+
+        const longDay = (key) => formatDay(key, { weekday: 'long', month: 'long', day: 'numeric' });
+
+        const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+        // An unticked today doesn't break a streak until the day is over.
+        const currentStreakOf = (days = {}, todayKey) => {
+            let key = days[todayKey] ? todayKey : addDays(todayKey, -1);
+            let streak = 0;
+            while (days[key]) {
+                streak++;
+                key = addDays(key, -1);
+            }
+            return streak;
+        };
+
+        const longestStreakOf = (days = {}, todayKey) => {
+            let longest = 0;
+            let run = 0;
+            for (let i = 365; i >= 0; i--) {
+                run = days[addDays(todayKey, -i)] ? run + 1 : 0;
+                longest = Math.max(longest, run);
+            }
+            return Math.max(longest, currentStreakOf(days, todayKey));
+        };
+
+        const MAX_HABITS = 6;
+        const HABIT_COLORS = [
+            { name: 'Red', value: '#ff5146' },
+            { name: 'Orange', value: '#ff9627' },
+            { name: 'Yellow', value: '#ffd12e' },
+            { name: 'Green', value: '#25c274' },
+            { name: 'Blue', value: '#3a86ff' },
+            { name: 'Purple', value: '#9457ff' },
+        ];
+
+        // Habits saved before colours could be chosen all carry the placeholder 'blue'.
+        // Give those the colour of their position, without doubling up on a chosen one.
+        const withColors = (habits) => {
+            const palette = HABIT_COLORS.map(c => c.value);
+            const used = new Set();
+            const kept = habits.map(h => {
+                if (!palette.includes(h.color) || used.has(h.color)) return null;
+                used.add(h.color);
+                return h.color;
+            });
+            return habits.map((h, i) => {
+                let color = kept[i];
+                if (!color) {
+                    const own = palette[i % palette.length];
+                    color = used.has(own) ? palette.find(c => !used.has(c)) || own : own;
+                    used.add(color);
+                }
+                return { ...h, color };
+            });
+        };
+
+        // ====================================================================
+        // ADD / EDIT HABITS
+        // Works on a draft: nothing changes until the person saves.
+        // ====================================================================
+        const HabitDialog = ({ mode, habits, habitData, onSave, onClose }) => {
+            const dialogRef = React.useRef(null);
+            const adding = mode === 'add';
+            const [draft, setDraft] = useState(() => {
+                if (!adding) return habits.map(h => ({ ...h }));
+                const free = HABIT_COLORS.find(c => !habits.some(h => h.color === c.value)) || HABIT_COLORS[0];
+                const id = Math.max(0, ...habits.map(h => Number(h.id) || 0)) + 1;
+                return [{ id, name: '', color: free.value }];
+            });
+            const [paletteFor, setPaletteFor] = useState(adding ? draft[0].id : null);
+            const [showErrors, setShowErrors] = useState(false);
+
+            useEffect(() => {
+                dialogRef.current.showModal();
+            }, []);
+
+            const kept = draft.filter(h => !h.removed);
+            const removed = draft.filter(h => h.removed);
+            const missingName = kept.some(h => !h.name.trim());
+
+            const update = (id, changes) => setDraft(draft.map(h => (h.id === id ? { ...h, ...changes } : h)));
+
+            // Two habits never share a colour: picking a used one swaps them.
+            const pickColor = (id, color) => {
+                const old = draft.find(h => h.id === id).color;
+                setDraft(draft.map(h => (h.id === id ? { ...h, color } : h.color === color ? { ...h, color: old } : h)));
+            };
+
+            const move = (index, by) => {
+                const next = [...draft];
+                const [item] = next.splice(index, 1);
+                next.splice(index + by, 0, item);
+                setDraft(next);
+            };
+
+            const submit = (e) => {
+                e.preventDefault();
+                if (missingName) {
+                    setShowErrors(true);
+                    const first = kept.find(h => !h.name.trim());
+                    document.getElementById(`tk-name-${first.id}`).focus();
+                    return;
+                }
+                const clean = kept.map(({ removed, ...h }) => ({ ...h, name: h.name.trim() }));
+                onSave(adding ? [...habits, ...clean] : clean, removed.map(h => h.id));
+            };
+
+            const tickedDays = (id) => Object.values(habitData[id] || {}).filter(Boolean).length;
+            const colors = adding
+                ? HABIT_COLORS.filter(c => !habits.some(h => h.color === c.value))
+                : HABIT_COLORS;
+
+            return (
+                <dialog ref={dialogRef} className="tk-dialog" aria-labelledby="tk-dialog-title" onCancel={(e) => { e.preventDefault(); onClose(); }}>
+                    <form onSubmit={submit} noValidate>
+                        <h2 id="tk-dialog-title">{adding ? 'Add a habit' : 'Edit habits'}</h2>
+                        <ul className="tk-rows">
+                            {draft.map((h, index) => {
+                                const colorName = (HABIT_COLORS.find(c => c.value === h.color) || {}).name;
+                                const label = h.name.trim() || 'this habit';
+                                const invalid = showErrors && !h.removed && !h.name.trim();
+                                if (h.removed) {
+                                    return (
+                                        <li key={h.id} className="tk-row tk-removed">
+                                            <p><strong>{label}</strong> and its {plural(tickedDays(h.id), 'ticked day')} will be deleted for good when you save.</p>
+                                            <button type="button" className="tk-btn tk-line tk-small" onClick={() => update(h.id, { removed: false })}>Keep it</button>
+                                        </li>
+                                    );
+                                }
+                                return (
+                                    <li key={h.id} className="tk-row" style={{ '--c': h.color }}>
+                                        {!adding && (
+                                            <button type="button" className="tk-swatch" aria-expanded={paletteFor === h.id} aria-label={`Change colour of ${label}, now ${colorName}`} onClick={() => setPaletteFor(paletteFor === h.id ? null : h.id)} />
+                                        )}
+                                        <div className="tk-field">
+                                            <label htmlFor={`tk-name-${h.id}`} className={adding ? '' : 'tk-hidden'}>{adding ? 'What do you want to do every day?' : `Name of habit ${index + 1}`}</label>
+                                            <input id={`tk-name-${h.id}`} type="text" value={h.name} maxLength={60} autoFocus={adding} autoComplete="off" aria-invalid={invalid} aria-describedby={invalid ? `tk-error-${h.id}` : undefined} onChange={(e) => update(h.id, { name: e.target.value })} />
+                                            {invalid && <p id={`tk-error-${h.id}`} className="tk-error">Give this habit a name.</p>}
+                                        </div>
+                                        {!adding && (
+                                            <div className="tk-tools">
+                                                <button type="button" aria-label={`Move ${label} up`} disabled={index === 0} onClick={() => move(index, -1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
+                                                <button type="button" aria-label={`Move ${label} down`} disabled={index === draft.length - 1} onClick={() => move(index, 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+                                                <button type="button" aria-label={`Delete ${label}`} disabled={kept.length === 1} title={kept.length === 1 ? 'You need at least one habit' : undefined} onClick={() => update(h.id, { removed: true })}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button>
+                                            </div>
+                                        )}
+                                        {paletteFor === h.id && (
+                                            <div className="tk-palette" role="group" aria-label={`Colour for ${label}`}>
+                                                {colors.map(c => (
+                                                    <button key={c.value} type="button" style={{ '--c': c.value }} aria-label={c.name} aria-pressed={h.color === c.value} onClick={() => pickColor(h.id, c.value)} />
+                                                ))}
+                                            </div>
+                                        )}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                        <div className="tk-dialog-actions">
+                            <button type="button" className="tk-btn tk-line" onClick={onClose}>Cancel</button>
+                            <button type="submit" className="tk-btn">
+                                {adding ? 'Add habit' : removed.length ? `Save and delete ${plural(removed.length, 'habit')}` : 'Save changes'}
+                            </button>
+                        </div>
+                    </form>
+                </dialog>
+            );
+        };
+
+        // ====================================================================
+        // TRACKER SCREEN
+        // ====================================================================
+
+        // Twelve calendar months, the current one first.
+        const buildMonths = (todayKey) => {
+            const [year, month] = todayKey.split('-').map(Number);
+            return Array.from({ length: 12 }, (_, m) => {
+                const first = new Date(Date.UTC(year, month - 1 - m, 1));
+                const start = first.toISOString().slice(0, 10);
+                const length = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+                const lead = (first.getUTCDay() + 6) % 7; // weeks start on Monday
+                const days = Array.from({ length }, (_, d) => ({
+                    key: addDays(start, d),
+                    left: d === 0 || (lead + d) % 7 === 0,
+                    right: d === length - 1 || (lead + d) % 7 === 6,
+                }));
+                return { start, lead, days };
+            });
+        };
+
+        const Tracker = ({ habits, habitData, loadState, saveProblem, onToggle, onSaveHabits, onRetryLoad, onRetrySave, onNavigate, onLogout }) => {
+            const [todayKey, setTodayKey] = useState(localDayKey());
+            const [openDay, setOpenDay] = useState(null); // null means today
+            const [pickedId, setPickedId] = useState(null); // null means all habits
+            const [focusKey, setFocusKey] = useState(null);
+            const [dialog, setDialog] = useState(null);
+            const monthsRef = React.useRef(null);
+
+            // Roll over to the new day if the page is left open past midnight.
+            useEffect(() => {
+                const check = () => setTodayKey(localDayKey());
+                const timer = setInterval(check, 30000);
+                document.addEventListener('visibilitychange', check);
+                return () => {
+                    clearInterval(timer);
+                    document.removeEventListener('visibilitychange', check);
+                };
+            }, []);
+
+            const day = openDay || todayKey;
+            const isToday = day === todayKey;
+            const picked = habits.length === 1 ? habits[0] : habits.find(h => h.id === pickedId) || null;
+            const months = React.useMemo(() => buildMonths(todayKey), [todayKey]);
+            const done = (habit, key) => !!(habitData[habit.id] || {})[key];
+
+            const doneCount = habits.filter(h => done(h, day)).length;
+            const left = habits.length - doneCount;
+            const status = !isToday
+                ? `${doneCount} of ${plural(habits.length, 'habit')} done.`
+                : !left ? 'All linked up. See you tomorrow!'
+                : habits.length === 1 ? '1 habit left today' : `${left} of ${habits.length} habits left today`;
+
+            const streakText = (habit) => {
+                const n = currentStreakOf(habitData[habit.id], todayKey);
+                return !n ? 'Start a new chain today' : n === 1 ? '1 day so far' : `${n} days in a row`;
+            };
+
+            const wheel = (key) => {
+                const slice = 100 / habits.length;
+                return `conic-gradient(${habits.map((h, i) => `${done(h, key) ? h.color : 'var(--empty)'} ${i * slice}% ${(i + 1) * slice}%`).join(', ')})`;
+            };
+
+            const summary = () => {
+                const lastYear = Array.from({ length: 365 }, (_, i) => addDays(todayKey, -i));
+                if (picked) {
+                    const total = lastYear.filter(key => done(picked, key)).length;
+                    return `${picked.name}: ${plural(total, 'day')} in the last year. Longest chain, ${plural(longestStreakOf(habitData[picked.id], todayKey), 'day')}.`;
+                }
+                const full = lastYear.filter(key => habits.every(h => done(h, key))).length;
+                return `${plural(full, 'day')} in the last year with every habit done.`;
+            };
+
+            const isCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            const pickHabit = (e, id) => {
+                setPickedId(id);
+                // On phones the names are one swipeable row: bring the chosen one into view.
+                const row = e.currentTarget.parentElement;
+                const left = e.currentTarget.offsetLeft - (row.clientWidth - e.currentTarget.offsetWidth) / 2;
+                row.scrollTo({ left, behavior: isCalm() ? 'auto' : 'smooth' });
+            };
+
+            const openPastDay = (key) => {
+                setOpenDay(key === todayKey ? null : key);
+                setFocusKey(key);
+                window.scrollTo({ top: 0, behavior: isCalm() ? 'auto' : 'smooth' });
+            };
+
+            // The year is a single tab stop; arrow keys move between days.
+            const moveFocus = (e) => {
+                const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+                const key = e.target.dataset.day;
+                if (!step || !key) return;
+                e.preventDefault();
+                const next = monthsRef.current.querySelector(`[data-day="${addDays(key, step)}"]`);
+                if (next) {
+                    setFocusKey(next.dataset.day);
+                    next.focus();
+                }
+            };
+
+            const dayButton = ({ key, left: atLeft, right: atRight }, lead, index) => {
+                const place = index === 0 ? { gridColumnStart: lead + 1 } : {};
+                if (key > todayKey) return <span key={key} className="tk-day tk-off" style={place} />;
+                const on = picked && done(picked, key);
+                const names = ['tk-day'];
+                if (on && key < todayKey && done(picked, addDays(key, 1))) names.push(atRight ? 'tk-next tk-end' : 'tk-next');
+                if (on && atLeft && done(picked, addDays(key, -1))) names.push('tk-prev');
+                const what = picked ? (on ? 'done' : 'not done') : `${habits.filter(h => done(h, key)).length} of ${habits.length} done`;
+                return (
+                    <button
+                        key={key}
+                        type="button"
+                        data-day={key}
+                        className={names.join(' ')}
+                        style={{ ...place, '--fill': picked ? (on ? picked.color : 'var(--empty)') : wheel(key) }}
+                        tabIndex={key === (focusKey || day) ? 0 : -1}
+                        aria-pressed={key === day}
+                        aria-label={`${longDay(key)}, ${what}`}
+                        onClick={() => openPastDay(key)}
+                    />
+                );
+            };
+
+            const ready = loadState === 'ready';
+
+            return (
+                <div className="tk">
+                    <header className="tk-top">
+                        <img src="images/logo-dark.svg" alt="ChainOfDots" />
+                        <nav aria-label="Main">
+                            <button type="button" aria-current="page" onClick={() => onNavigate('tracker')}>Tracker</button>
+                            <button type="button" onClick={() => onNavigate('statistics')}>Statistics</button>
+                            <button type="button" onClick={() => onNavigate('settings')}>Settings</button>
+                        </nav>
+                        <button type="button" className="tk-btn tk-line tk-small" onClick={onLogout}>Log out</button>
+                    </header>
+                    <main>
+                        <div className="tk-glow">
+                            <div className="tk-head">
+                                <h1>{longDay(day)}</h1>
+                                {ready && habits.length > 0 && (
+                                    <p>
+                                        <span aria-live="polite">{status}</span>
+                                        {!isToday && <React.Fragment> <button type="button" className="tk-back" onClick={() => { setOpenDay(null); setFocusKey(null); }}>Back to today</button></React.Fragment>}
+                                    </p>
+                                )}
+                            </div>
+                            {saveProblem && (
+                                <div className="tk-problem" role="alert">
+                                    <p>{saveProblem === 'session'
+                                        ? 'You were signed out, so your latest changes aren\u2019t saved. Log in again, then redo them.'
+                                        : 'Your latest changes aren\u2019t saved yet. Check your connection and keep this page open.'}</p>
+                                    {saveProblem === 'session'
+                                        ? <button type="button" className="tk-btn tk-small" onClick={onLogout}>Log in again</button>
+                                        : <button type="button" className="tk-btn tk-small" onClick={onRetrySave}>Try again</button>}
+                                </div>
+                            )}
+                            <div className="tk-panel">
+                                {loadState === 'loading' && <p className="tk-note" role="status">Loading your habits…</p>}
+                                {loadState === 'error' && (
+                                    <div className="tk-note" role="alert">
+                                        <h2>Your habits didn’t load</h2>
+                                        <p>Nothing has been changed or deleted. Check your connection and try again.</p>
+                                        <button type="button" className="tk-btn" onClick={onRetryLoad}>Try again</button>
+                                    </div>
+                                )}
+                                {ready && habits.length === 0 && (
+                                    <div className="tk-note">
+                                        <h2>Pick your first habit</h2>
+                                        <p>Choose something small you want to do every day. You can add up to {MAX_HABITS}.</p>
+                                        <button type="button" className="tk-btn" onClick={() => setDialog('add')}>Add a habit</button>
+                                    </div>
+                                )}
+                                {ready && habits.length > 0 && (
+                                    <React.Fragment>
+                                        <ul className={`tk-dabs${habits.length > 4 ? ' tk-many' : ''}${habits.length === 1 ? ' tk-one' : ''}`} style={{ '--n': habits.length }}>
+                                            {habits.map((habit, i) => {
+                                                const on = done(habit, day);
+                                                const next = habits[i + 1];
+                                                return (
+                                                    <li key={habit.id} className={on && next && done(next, day) ? 'tk-linked' : ''} style={{ '--c': habit.color, '--next': next ? next.color : habit.color }}>
+                                                        <button type="button" className="tk-dab" aria-pressed={on} aria-label={`${habit.name}, done ${isToday ? 'today' : longDay(day)}`} onClick={() => onToggle(habit.id, day)}>
+                                                            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 17l7 7L26 9" /></svg>
+                                                        </button>
+                                                        <h2>{habit.name}</h2>
+                                                        <p>{streakText(habit)}</p>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                        <div className="tk-actions">
+                                            {habits.length < MAX_HABITS && <button type="button" className="tk-btn" onClick={() => setDialog('add')}>Add a habit</button>}
+                                            <button type="button" className="tk-btn tk-line" onClick={() => setDialog('edit')}>Edit habits</button>
+                                        </div>
+                                    </React.Fragment>
+                                )}
+                            </div>
+                        </div>
+                        {ready && habits.length > 0 && (
+                            <section className="tk-wrap tk-year" aria-labelledby="tk-year-title">
+                                <h2 id="tk-year-title">Your year of dots</h2>
+                                <div className="tk-pick" role="group" aria-label="Show habits">
+                                    {habits.length > 1 && (
+                                        <button type="button" aria-pressed={!picked} style={{ '--c': `conic-gradient(${habits.map((h, i) => `${h.color} ${i * 100 / habits.length}% ${(i + 1) * 100 / habits.length}%`).join(', ')})` }} onClick={(e) => pickHabit(e, null)}>All habits</button>
+                                    )}
+                                    {habits.map(h => (
+                                        <button key={h.id} type="button" aria-pressed={picked === h} style={{ '--c': h.color }} onClick={(e) => pickHabit(e, h.id)}>{h.name}</button>
+                                    ))}
+                                </div>
+                                <div className="tk-months" ref={monthsRef} onKeyDown={moveFocus}>
+                                    {months.map(m => (
+                                        <div key={m.start}>
+                                            <h3>{formatDay(m.start, { month: 'long' })}</h3>
+                                            <div className="tk-days">{m.days.map((d, i) => dayButton(d, m.lead, i))}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                                <p className="tk-sum">{summary()}</p>
+                                <p className="tk-tip">Missed ticking something off? Pick any day to open it above.</p>
+                            </section>
+                        )}
+                    </main>
+                    <footer className="tk-footer">
+                        <span>Made by Tom Spetter. Version 1.1.1</span>
+                        <span className="tk-links">
+                            <a href="https://github.com/tomspetter/HabitTracker" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+                            <a href="https://buymeacoffee.com/tomspetter" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
+                        </span>
+                    </footer>
+                    {dialog && (
+                        <HabitDialog
+                            mode={dialog}
+                            habits={habits}
+                            habitData={habitData}
+                            onClose={() => setDialog(null)}
+                            onSave={(next, removedIds) => { onSaveHabits(next, removedIds); setDialog(null); }}
+                        />
+                    )}
+                </div>
+            );
+        };
+
         const HabitTracker = () => {
             const [isLoggedIn, setIsLoggedIn] = useState(false);
             const [email, setEmail] = useState('');
             const [csrfToken, setCsrfToken] = useState('');
             const [loading, setLoading] = useState(true);
             const [currentPage, setCurrentPage] = useState('tracker');
-            const calendarRefs = React.useRef({});
-
-            // Rainbow color palette (6 colors)
-            const colorPalette = [
-                '#ef4444',  // Red
-                '#f97316',  // Orange
-                '#eab308',  // Yellow
-                '#22c55e',  // Green
-                '#3b82f6',  // Blue
-                '#a855f7',  // Purple
-            ];
-
-            const today = new Date();
-            const currentYear = today.getFullYear();
-            
-            const todayFormatted = today.toLocaleDateString('en-US', {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric'
-            });
-
-            const generateYearDates = () => {
-                const dates = [];
-                // Start from 365 days ago
-                const startDate = new Date(today);
-                startDate.setDate(startDate.getDate() - 365);
-
-                let currentDate = new Date(startDate);
-                // Go up to and including today
-                while (currentDate <= today) {
-                    dates.push(new Date(currentDate));
-                    currentDate.setDate(currentDate.getDate() + 1);
-                }
-                return dates;
-            };
-
-            const yearDates = generateYearDates();
-
+            const [loadState, setLoadState] = useState('loading'); // 'loading', 'ready' or 'error'
+            const [saveProblem, setSaveProblem] = useState(null); // null, 'retry' or 'session'
             const [habits, setHabits] = useState([]);
             const [habitData, setHabitData] = useState({});
-            const [deleteMode, setDeleteMode] = useState(false);
-            const [confirmDelete, setConfirmDelete] = useState(null);
 
-            // Get color for a habit based on its position in the list
+            const today = new Date();
+
             const getHabitColor = (habitId) => {
-                const index = habits.findIndex(h => h.id === habitId);
-                return index >= 0 ? colorPalette[index % colorPalette.length] : colorPalette[0];
+                const habit = habits.find(h => h.id === habitId);
+                return habit ? habit.color : HABIT_COLORS[0].value;
             };
 
             const formatDate = (date) => {
@@ -876,45 +1248,8 @@
                 return `${year}-${month}-${day}`;
             };
 
-            // Calculate current streak for a habit
-            const calculateCurrentStreak = (habitId) => {
-                const data = habitData[habitId] || {};
-                let streak = 0;
-                let currentDate = new Date(today);
-
-                // Count backwards from today
-                while (true) {
-                    const dateStr = formatDate(currentDate);
-                    if (data[dateStr]) {
-                        streak++;
-                        currentDate.setDate(currentDate.getDate() - 1);
-                    } else {
-                        break;
-                    }
-                }
-
-                return streak;
-            };
-
-            // Calculate longest streak for a habit
-            const calculateLongestStreak = (habitId) => {
-                const data = habitData[habitId] || {};
-                let longestStreak = 0;
-                let currentStreak = 0;
-
-                // Go through all dates in the year
-                yearDates.forEach(date => {
-                    const dateStr = formatDate(date);
-                    if (data[dateStr]) {
-                        currentStreak++;
-                        longestStreak = Math.max(longestStreak, currentStreak);
-                    } else {
-                        currentStreak = 0;
-                    }
-                });
-
-                return longestStreak;
-            };
+            const calculateCurrentStreak = (habitId) => currentStreakOf(habitData[habitId], formatDate(today));
+            const calculateLongestStreak = (habitId) => longestStreakOf(habitData[habitId], formatDate(today));
 
             // Check authentication status on mount
             useEffect(() => {
@@ -939,180 +1274,111 @@
                 checkAuth();
             }, []);
 
-            // Load data from server
+            // Load data from server. If this fails, never fall back to blank habits:
+            // the next save would overwrite the real ones.
             const loadData = async () => {
                 try {
                     const response = await fetch('api/data.php?action=load');
                     const result = await response.json();
-
-                    if (result.success) {
-                        const data = result.data;
-                        if (data.habits && data.habits.length > 0) {
-                            setHabits(data.habits);
-                            setHabitData(data.habitData || {});
-                        } else {
-                            // Initialize with one default habit
-                            const defaultHabit = { id: 1, name: 'New Habit' };
-                            setHabits([defaultHabit]);
-                            setHabitData({ 1: {} });
-                        }
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.error || 'Failed to load data');
                     }
+
+                    const loadedHabits = withColors(result.data.habits || []);
+                    const loadedData = result.data.habitData || {};
+                    savedBody.current = JSON.stringify({ habits: loadedHabits, habitData: loadedData });
+                    setHabits(loadedHabits);
+                    setHabitData(loadedData);
+                    setSaveProblem(null);
+                    setLoadState('ready');
                 } catch (err) {
                     console.error('Failed to load data:', err);
-                    // Initialize with default on error
-                    const defaultHabit = { id: 1, name: 'New Habit' };
-                    setHabits([defaultHabit]);
-                    setHabitData({ 1: {} });
+                    setLoadState('error');
                 }
             };
 
-            // Save data to server whenever habits or habitData changes
-            useEffect(() => {
-                if (isLoggedIn && habits.length > 0 && csrfToken) {
-                    const saveData = async () => {
-                        try {
-                            await fetch('api/data.php?action=save', {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                },
-                                body: JSON.stringify({
-                                    habits,
-                                    habitData,
-                                    csrf_token: csrfToken
-                                }),
-                            });
-                        } catch (err) {
-                            console.error('Failed to save data:', err);
-                        }
-                    };
+            // ----------------------------------------------------------------
+            // SAVING
+            // ----------------------------------------------------------------
+            const savedBody = React.useRef(null);        // what the server last confirmed
+            const saveQueue = React.useRef(Promise.resolve());
+            const latest = React.useRef({});
+            latest.current = { habits, habitData, csrfToken, canSave: isLoggedIn && loadState === 'ready' };
 
-                    // Debounce saves to avoid too many requests
-                    const timeoutId = setTimeout(saveData, 500);
-                    return () => clearTimeout(timeoutId);
+            const sendSave = async () => {
+                const { habits, habitData, csrfToken, canSave } = latest.current;
+                if (!canSave || habits.length === 0 || !csrfToken) return;
+
+                const snapshot = JSON.stringify({ habits, habitData });
+                if (snapshot === savedBody.current) return;
+
+                const body = JSON.stringify({ habits, habitData, csrf_token: csrfToken });
+                try {
+                    const response = await fetch('api/data.php?action=save', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body,
+                        // Lets a save finish while the page closes. Browsers cap these at 64KB.
+                        keepalive: new Blob([body]).size < 60000,
+                    });
+                    if (response.status === 401 || response.status === 403) {
+                        setSaveProblem('session');
+                        return;
+                    }
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.error || 'Failed to save data');
+                    }
+                    savedBody.current = snapshot;
+                    setSaveProblem(null);
+                } catch (err) {
+                    console.error('Failed to save data:', err);
+                    setSaveProblem('retry');
                 }
+            };
+
+            // One save at a time, so an older one can't land after a newer one.
+            const saveNow = () => {
+                saveQueue.current = saveQueue.current.then(sendSave);
+                return saveQueue.current;
+            };
+
+            // Save shortly after each change...
+            useEffect(() => {
+                const timeoutId = setTimeout(saveNow, 500);
+                return () => clearTimeout(timeoutId);
             }, [habits, habitData, isLoggedIn, csrfToken]);
 
-
-            const addHabit = () => {
-                if (habits.length >= 6) return;
-
-                const newId = Math.max(...habits.map(h => h.id), 0) + 1;
-
-                const newHabit = {
-                    id: newId,
-                    name: 'New Habit'
+            // ...and right away if the page is hidden or closed.
+            useEffect(() => {
+                const onHide = () => {
+                    if (document.visibilityState === 'hidden') saveNow();
                 };
-
-                setHabits([...habits, newHabit]);
-                setHabitData({...habitData, [newId]: {}});
-            };
-
-            const removeHabit = (id) => {
-                if (habits.length === 1) return;
-                setHabits(habits.filter(h => h.id !== id));
-                const newData = {...habitData};
-                delete newData[id];
-                setHabitData(newData);
-                setConfirmDelete(null);
-                setDeleteMode(false);
-            };
-
-            const initiateDelete = (id) => {
-                setConfirmDelete(id);
-            };
-
-            const cancelDelete = () => {
-                setConfirmDelete(null);
-            };
-
-            const handleHabitNameChange = (id, newName) => {
-                setHabits(habits.map(h => 
-                    h.id === id ? { ...h, name: newName } : h
-                ));
-            };
+                document.addEventListener('visibilitychange', onHide);
+                return () => document.removeEventListener('visibilitychange', onHide);
+            }, []);
 
             const toggleDay = (habitId, dateStr) => {
-                const newHabitData = {...habitData};
-                if (!newHabitData[habitId]) {
-                    newHabitData[habitId] = {};
-                }
-                newHabitData[habitId][dateStr] = !newHabitData[habitId][dateStr];
-                setHabitData(newHabitData);
+                setHabitData(prev => {
+                    const days = prev[habitId] || {};
+                    return { ...prev, [habitId]: { ...days, [dateStr]: !days[dateStr] } };
+                });
             };
 
-            const toggleToday = (habitId) => {
-                const todayStr = formatDate(today);
-                toggleDay(habitId, todayStr);
-            };
-
-            // Export to CSV
-            const exportToCSV = () => {
-                const csvData = [];
-
-                // Header
-                csvData.push(['Habit ID', 'Habit Name', 'Date', 'Completed']);
-
-                // Data rows
-                habits.forEach(habit => {
-                    const data = habitData[habit.id] || {};
-                    Object.keys(data).forEach(date => {
-                        csvData.push([
-                            habit.id,
-                            habit.name,
-                            date,
-                            data[date] ? 'true' : 'false'
-                        ]);
+            const updateHabits = (nextHabits, removedIds) => {
+                setHabits(nextHabits);
+                if (removedIds.length > 0) {
+                    setHabitData(prev => {
+                        const next = { ...prev };
+                        removedIds.forEach(id => delete next[id]);
+                        return next;
                     });
-                });
-
-                const csv = Papa.unparse(csvData);
-                const blob = new Blob([csv], { type: 'text/csv' });
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `habit-tracker-${new Date().toISOString().split('T')[0]}.csv`;
-                a.click();
-            };
-
-            // Import from CSV
-            const importFromCSV = (event) => {
-                const file = event.target.files[0];
-                if (!file) return;
-
-                Papa.parse(file, {
-                    header: true,
-                    complete: (results) => {
-                        const newHabits = [];
-                        const newHabitData = {};
-                        const habitMap = new Map();
-
-                        results.data.forEach(row => {
-                            if (!row['Habit ID']) return;
-
-                            const habitId = parseInt(row['Habit ID']);
-
-                            if (!habitMap.has(habitId)) {
-                                habitMap.set(habitId, {
-                                    id: habitId,
-                                    name: row['Habit Name']
-                                });
-                                newHabitData[habitId] = {};
-                            }
-
-                            if (row['Date']) {
-                                newHabitData[habitId][row['Date']] = row['Completed'] === 'true';
-                            }
-                        });
-
-                        setHabits(Array.from(habitMap.values()));
-                        setHabitData(newHabitData);
-                    }
-                });
+                }
             };
 
             const logout = async () => {
                 try {
+                    await saveNow();
                     await fetch('api/auth.php?action=logout', {
                         method: 'POST',
                     });
@@ -1124,6 +1390,9 @@
                     setCsrfToken('');
                     setHabits([]);
                     setHabitData({});
+                    setLoadState('loading');
+                    setSaveProblem(null);
+                    savedBody.current = null;
                 }
             };
 
@@ -1142,6 +1411,7 @@
                 setEmail(user);
                 setCsrfToken(token);
                 setCurrentPage('tracker');
+                setLoadState('loading');
                 loadData();
             };
 
@@ -1866,308 +2136,19 @@
                 return <SettingsPage />;
             }
 
-            const getWeekData = () => {
-                const weeks = [];
-                let currentWeek = [];
-                
-                const firstDate = yearDates[0];
-                const firstDay = firstDate.getDay();
-                
-                for (let i = 0; i < firstDay; i++) {
-                    currentWeek.push(null);
-                }
-                
-                yearDates.forEach(date => {
-                    currentWeek.push(date);
-                    if (date.getDay() === 6 || date === yearDates[yearDates.length - 1]) {
-                        weeks.push([...currentWeek]);
-                        currentWeek = [];
-                    }
-                });
-                
-                return weeks;
-            };
-
-            const weeks = getWeekData();
-
-            const getMonthLabels = () => {
-                const months = [];
-                let currentMonth = -1;
-                
-                weeks.forEach((week, weekIndex) => {
-                    const firstValidDate = week.find(d => d !== null);
-                    if (firstValidDate) {
-                        const month = firstValidDate.getMonth();
-                        if (month !== currentMonth) {
-                            const dayOfMonth = firstValidDate.getDate();
-                            if (dayOfMonth <= 7) {
-                                months.push({
-                                    name: firstValidDate.toLocaleString('default', { month: 'short' }),
-                                    index: weekIndex
-                                });
-                            }
-                            currentMonth = month;
-                        }
-                    }
-                });
-                
-                return months;
-            };
-
-            const monthLabels = getMonthLabels();
-            const dayLabels = ['Mon', 'Wed', 'Fri'];
-
             return (
-                <div className="min-h-screen bg-[#0d1117] text-gray-300">
-                    <Navigation
-                        currentPage={currentPage}
-                        onNavigate={handleNavigate}
-                        isLoggedIn={isLoggedIn}
-                        onLogout={logout}
-                    />
-                    <div className="p-8 flex justify-center">
-                        <div className="w-full max-w-7xl">
-                            <header className="mb-8">
-                                <h1 className="text-3xl font-bold text-white mb-2">Today's Habits</h1>
-                                <p className="text-gray-400">{todayFormatted}</p>
-                            </header>
-                        
-                        {confirmDelete !== null && (
-                            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-description">
-                                <div className="bg-[#161b22] border border-[#30363d] rounded-lg p-6 max-w-md">
-                                    <h2 id="dialog-title" className="text-xl font-bold text-white mb-4">Delete Habit?</h2>
-                                    <p id="dialog-description" className="text-gray-300 mb-6">
-                                        This will permanently delete your habit tracking data for "{habits.find(h => h.id === confirmDelete)?.name}".
-                                        This action is not reversible.
-                                    </p>
-                                    <div className="flex gap-3 justify-end">
-                                        <button
-                                            onClick={cancelDelete}
-                                            className="px-4 py-2 bg-[#21262d] hover:bg-[#30363d] text-white rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#58a6ff]"
-                                        >
-                                            Cancel
-                                        </button>
-                                        <button
-                                            onClick={() => removeHabit(confirmDelete)}
-                                            className="px-4 py-2 bg-[#da3633] hover:bg-[#b92e2b] text-white rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-red-500"
-                                        >
-                                            Delete Permanently
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-                        
-                        {habits.map((habit) => {
-                            const todayStr = formatDate(today);
-                            const isCheckedToday = habitData[habit.id]?.[todayStr] || false;
-                            const currentStreak = calculateCurrentStreak(habit.id);
-                            const longestStreak = calculateLongestStreak(habit.id);
-
-                            return (
-                                <div key={habit.id} className="mb-10">
-                                    <div className="inline-block mx-auto" style={{ display: 'block', maxWidth: 'fit-content' }}>
-                                        <div className="mb-4 flex flex-col md:flex-row md:items-center gap-4 bg-[#161b22] p-4 rounded-lg border border-[#30363d]">
-                                            <div className="flex flex-col gap-2 flex-1">
-                                                <label className="flex flex-col md:flex-row md:items-center gap-3 cursor-pointer" htmlFor={`today-checkbox-${habit.id}`}>
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="relative">
-                                                            <input
-                                                                id={`today-checkbox-${habit.id}`}
-                                                                type="checkbox"
-                                                                checked={isCheckedToday}
-                                                                onChange={() => toggleToday(habit.id)}
-                                                                className="w-5 h-5 rounded border-2 border-gray-600 appearance-none checked:bg-[#238636] checked:border-[#238636] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#58a6ff]"
-                                                                aria-label={`Mark ${habit.name} as completed for today`}
-                                                            />
-                                                            {isCheckedToday && (
-                                                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-white">
-                                                                    <CheckIcon aria-hidden="true" />
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                        <input
-                                                            id={`habit-name-${habit.id}`}
-                                                            type="text"
-                                                            value={habit.name}
-                                                            onChange={(e) => handleHabitNameChange(habit.id, e.target.value)}
-                                                            className="font-semibold text-lg text-white bg-transparent border-none outline-none focus:bg-[#0d1117] focus:ring-2 focus:ring-[#58a6ff] px-2 py-1 rounded"
-                                                            onClick={(e) => e.preventDefault()}
-                                                            aria-label="Habit name"
-                                                        />
-                                                    </div>
-                                                    <span className="text-gray-400" aria-hidden="true">- Did you complete this habit today?</span>
-                                                </label>
-                                                {(currentStreak > 0 || longestStreak > 0) && (
-                                                    <div className="flex items-center gap-4 text-sm ml-8">
-                                                        {currentStreak > 0 && (
-                                                            <span className="text-orange-400" title="Current streak">
-                                                                🔥 Current streak: {currentStreak} day{currentStreak !== 1 ? 's' : ''}
-                                                            </span>
-                                                        )}
-                                                        {longestStreak > 0 && (
-                                                            <span className="text-yellow-400" title="Longest streak">
-                                                                🏆 Best: {longestStreak} day{longestStreak !== 1 ? 's' : ''}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
-                                            {deleteMode && habits.length > 1 && (
-                                                <button
-                                                    onClick={() => initiateDelete(habit.id)}
-                                                    className="text-gray-400 hover:text-red-400 transition-colors p-2 focus:outline-none focus:ring-2 focus:ring-red-500 rounded"
-                                                    aria-label={`Delete ${habit.name}`}
-                                                    title="Delete habit"
-                                                >
-                                                    <TrashIcon aria-hidden="true" />
-                                                </button>
-                                            )}
-                                        </div>
-
-                                        <div className="flex gap-3">
-                                            <div className="flex flex-col gap-1 text-xs text-gray-500 justify-start pt-6">
-                                                {dayLabels.map((day, i) => (
-                                                    <div key={i} style={{ height: '11px', lineHeight: '11px', marginBottom: i < dayLabels.length - 1 ? '12px' : '0' }}>
-                                                        {day}
-                                                    </div>
-                                                ))}
-                                            </div>
-
-                                            <div
-                                                className="flex-1 overflow-x-auto pb-2"
-                                                ref={(el) => {
-                                                    if (el) {
-                                                        calendarRefs.current[habit.id] = el;
-                                                        // Auto-scroll to the right to show today
-                                                        setTimeout(() => {
-                                                            el.scrollLeft = el.scrollWidth - el.clientWidth;
-                                                        }, 50);
-                                                    }
-                                                }}
-                                            >
-                                                <div className="inline-block pr-1">
-                                                <div className="flex gap-1 mb-2 text-xs text-gray-500 relative h-4">
-                                                    {monthLabels.map((month, i) => (
-                                                        <div
-                                                            key={i}
-                                                            className="absolute"
-                                                            style={{ left: `${(month.index * 10) + (month.index * 4)}px` }}
-                                                        >
-                                                            {month.name}
-                                                        </div>
-                                                    ))}
-                                                </div>
-
-                                                <div className="flex gap-1" role="grid" aria-label={`${habit.name} habit tracking calendar`}>
-                                                    {weeks.map((week, weekIndex) => (
-                                                        <div key={weekIndex} className="flex flex-col gap-1" role="row">
-                                                            {week.map((date, dayIndex) => {
-                                                                if (!date) {
-                                                                    return <div key={dayIndex} className="w-[10px] h-[10px]" role="gridcell" />;
-                                                                }
-
-                                                                const dateStr = formatDate(date);
-                                                                const isCompleted = habitData[habit.id]?.[dateStr];
-                                                                const todayStr = formatDate(today);
-                                                                const isToday = dateStr === todayStr;
-                                                                const isFuture = dateStr > todayStr;
-
-                                                                return (
-                                                                    <button
-                                                                        key={dayIndex}
-                                                                        role="gridcell"
-                                                                        className={`w-[10px] h-[10px] rounded-full cursor-pointer hover:ring-1 hover:ring-white focus:outline-none focus:ring-2 focus:ring-[#58a6ff] ${
-                                                                            isFuture
-                                                                                ? 'bg-[#161b22]'
-                                                                                : isCompleted
-                                                                                    ? ''
-                                                                                    : 'bg-[#161b22]'
-                                                                        } ${isToday ? 'ring-1 ring-blue-500' : ''}`}
-                                                                        style={{
-                                                                            backgroundColor: isCompleted && !isFuture ? getHabitColor(habit.id) : undefined
-                                                                        }}
-                                                                        onClick={() => !isFuture && toggleDay(habit.id, dateStr)}
-                                                                        disabled={isFuture}
-                                                                        aria-label={`${date.toLocaleDateString()}: ${isCompleted ? 'Completed' : 'Not completed'}${isFuture ? ' (future date)' : ''}`}
-                                                                        aria-pressed={!isFuture && isCompleted}
-                                                                        tabIndex={isFuture ? -1 : 0}
-                                                                        title={`${habit.name} - ${date.toLocaleDateString()}`}
-                                                                    />
-                                                                );
-                                                            })}
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                        
-                        <div className="flex gap-3" role="group" aria-label="Habit management actions">
-                            {habits.length < 6 && (
-                                <button
-                                    onClick={addHabit}
-                                    className="flex items-center gap-2 px-6 py-3 bg-[#238636] hover:bg-[#2ea043] text-white font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#2ea043]"
-                                    aria-label={`Add new habit (${habits.length} of 6 habits)`}
-                                >
-                                    <PlusIcon aria-hidden="true" />
-                                    Add Habit ({habits.length}/6)
-                                </button>
-                            )}
-
-                            {habits.length > 1 && (
-                                <button
-                                    onClick={() => setDeleteMode(!deleteMode)}
-                                    className={`flex items-center gap-2 px-6 py-3 font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 ${
-                                        deleteMode
-                                            ? 'bg-[#da3633] hover:bg-[#b92e2b] text-white focus:ring-red-500'
-                                            : 'bg-[#21262d] hover:bg-[#30363d] text-white focus:ring-[#58a6ff]'
-                                    }`}
-                                    aria-label={deleteMode ? 'Cancel delete mode' : 'Enter delete mode to remove habits'}
-                                    aria-pressed={deleteMode}
-                                >
-                                    <TrashIcon aria-hidden="true" />
-                                    {deleteMode ? 'Cancel Delete' : 'Remove Habit'}
-                                </button>
-                            )}
-                        </div>
-
-                            <footer className="mt-16 pt-8 border-t border-[#30363d] text-center text-gray-400 text-sm">
-                                <div className="flex flex-col md:flex-row justify-center items-center gap-4 mb-4">
-                                    <a
-                                        href="https://github.com/tomspetter/HabitTracker"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-[#58a6ff] hover:underline flex items-center gap-1"
-                                    >
-                                        View on GitHub
-                                    </a>
-                                    <span className="hidden md:inline">•</span>
-                                    <a
-                                        href="https://buymeacoffee.com/tomspetter"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-[#58a6ff] hover:underline flex items-center gap-1"
-                                    >
-                                        ☕ Buy Me a Coffee
-                                    </a>
-                                    <span className="hidden md:inline">•</span>
-                                    <span className="text-gray-500">v1.1.1</span>
-                                </div>
-                                <p className="mb-2">
-                                    Made with ❤️ by Tom Spetter • Open Source (MIT License)
-                                </p>
-                                <p className="text-xs text-gray-500">
-                                    © {new Date().getFullYear()} Tom Spetter
-                                </p>
-                            </footer>
-                        </div>
-                    </div>
-                </div>
+                <Tracker
+                    habits={habits}
+                    habitData={habitData}
+                    loadState={loadState}
+                    saveProblem={saveProblem}
+                    onToggle={toggleDay}
+                    onSaveHabits={updateHabits}
+                    onRetryLoad={() => { setLoadState('loading'); loadData(); }}
+                    onRetrySave={saveNow}
+                    onNavigate={handleNavigate}
+                    onLogout={logout}
+                />
             );
         };
 

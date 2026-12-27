@@ -61,9 +61,12 @@ if ($action === 'load') {
             $decryptedName = decryptHabitName($habit['name_encrypted'], $userId);
 
             if ($decryptedName === false) {
-                // Decryption failed - log error and skip this habit
+                // Stop here. Saving replaces the whole list, so returning it without
+                // this habit would delete the habit on the next save.
                 error_log("Failed to decrypt habit ID {$habit['id']} for user $userId");
-                continue;
+                http_response_code(500);
+                echo json_encode(['success' => false, 'error' => 'Failed to load data']);
+                exit;
             }
 
             $decryptedHabits[] = [
