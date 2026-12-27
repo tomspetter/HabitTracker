@@ -12,6 +12,12 @@
  * - Umami analytics opt-in/opt-out
  * - Session cookie notice
  *
+ * Analytics is opt-in: pages must NOT include the Umami script tag themselves.
+ * This file adds it, and only after someone accepts.
+ *
+ * There are two identical copies, because the website and the app are served
+ * from separate folders: /app-init.js and /app/app-init.js. Change both.
+ *
  * Required by: GDPR (EU), PIPEDA (Canada), privacy best practices
  *
  * ============================================================================
@@ -23,6 +29,8 @@
     // Configuration
     const CONSENT_KEY = 'chainofdots_cookie_consent';
     const ANALYTICS_KEY = 'chainofdots_analytics_consent';
+    const UMAMI_SRC = 'https://cloud.umami.is/script.js';
+    const UMAMI_WEBSITE_ID = 'ee7b1e6e-fe20-470d-ba68-9f16c7309254';
 
     /**
      * Check if user has already given consent
@@ -45,9 +53,8 @@
         localStorage.setItem(CONSENT_KEY, 'true');
         localStorage.setItem(ANALYTICS_KEY, acceptAnalytics ? 'true' : 'false');
 
-        // Reload page to apply analytics preference
-        if (acceptAnalytics && typeof umami !== 'undefined') {
-            window.location.reload();
+        if (acceptAnalytics) {
+            loadAnalytics();
         }
     }
 
@@ -156,24 +163,26 @@
     }
 
     /**
-     * Block Umami analytics if consent not given
+     * Load Umami analytics. Only ever called once someone has accepted.
      */
-    function handleAnalytics() {
-        if (!hasAnalyticsConsent()) {
-            // Remove Umami script if it exists
-            const umamiScript = document.querySelector('script[data-website-id]');
-            if (umamiScript) {
-                umamiScript.remove();
-            }
+    function loadAnalytics() {
+        if (document.querySelector('script[data-website-id]')) {
+            return;
         }
+        const script = document.createElement('script');
+        script.defer = true;
+        script.src = UMAMI_SRC;
+        script.dataset.websiteId = UMAMI_WEBSITE_ID;
+        document.head.appendChild(script);
     }
 
     /**
      * Initialize cookie consent on page load
      */
     function init() {
-        // Handle analytics consent
-        handleAnalytics();
+        if (hasAnalyticsConsent()) {
+            loadAnalytics();
+        }
 
         // Show banner if needed
         if (document.readyState === 'loading') {

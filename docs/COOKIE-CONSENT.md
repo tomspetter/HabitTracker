@@ -7,12 +7,14 @@ This site now has GDPR/PIPEDA-compliant cookie consent implemented. This documen
 ## What Was Added
 
 ### 1. Cookie Consent Script
-**File:** `cookie-consent.js` (in the root directory)
+**Files:** `app-init.js` (website) and `app/app-init.js` (app)
+
+These are identical copies. The website and the app are served from separate folders, so each needs its own. **If you change one, copy it over the other.**
 
 This JavaScript file handles:
 - Displaying the cookie consent banner to first-time visitors
 - Storing user preferences in localStorage
-- Blocking Umami analytics if user opts out
+- Loading Umami analytics, only after the user accepts
 - Allowing session cookies (required for login)
 
 ### 2. HTML Integration
@@ -21,6 +23,7 @@ The cookie consent script was added to **all HTML pages**:
 - ✅ `index.html` (home page)
 - ✅ `about.html` (about page)
 - ✅ `contact.html` (contact page)
+- ✅ `privacy.html` and `terms.html`
 - ✅ `app/index.html` (habit tracker app)
 
 **Look for this in the `<head>` section:**
@@ -32,7 +35,7 @@ The cookie consent script was added to **all HTML pages**:
      DO NOT DELETE THIS SECTION DURING REDESIGNS!
      ...
      ═══════════════════════════════════════════════════════════════════════ -->
-<script src="/cookie-consent.js"></script>
+<script src="app-init.js"></script>
 <!-- ═══════════════════════════════════════════════════════════════════════
      END OF COOKIE CONSENT SECTION
      ═══════════════════════════════════════════════════════════════════════ -->
@@ -41,7 +44,7 @@ The cookie consent script was added to **all HTML pages**:
 ## How It Works
 
 1. **First Visit:**
-   - User sees a purple banner at the bottom of the page
+   - User sees a banner at the bottom of the page
    - Two options: "Accept All" or "Essential Only"
 
 2. **Accept All:**
@@ -51,7 +54,7 @@ The cookie consent script was added to **all HTML pages**:
 
 3. **Essential Only:**
    - Allows session cookies only (required for login)
-   - Blocks Umami analytics
+   - Umami analytics never loads
    - Preference saved in localStorage
 
 4. **Return Visits:**
@@ -63,48 +66,30 @@ The cookie consent script was added to **all HTML pages**:
 When you redesign the marketing site:
 
 ### ✅ Keep These Files:
-- `cookie-consent.js` - The consent logic
+- `app-init.js` - The consent logic
 - The HTML comment blocks marked with cookie emoji 🍪
 
 ### ✅ Keep This HTML Section:
 ```html
-<script src="/cookie-consent.js"></script>
+<script src="app-init.js"></script>
 ```
 
 ### ⚠️ You Can Modify:
-- The banner styling (edit `cookie-consent.js` lines 65-145)
-- The banner text (edit `cookie-consent.js` lines 75-90)
-- The button colors (edit `cookie-consent.js` lines 95-135)
+- The banner styling (in `app-init.js`)
+- The banner text (in `app-init.js`)
+- The button colors (in `app-init.js`)
 
 ### ❌ Do NOT:
-- Delete the `<script src="/cookie-consent.js"></script>` line
+- Add the Umami `<script>` tag to a page. `app-init.js` adds it after consent; a tag in the page loads for everyone, whatever they choose
+- Delete the `<script src="app-init.js"></script>` line
 - Remove the cookie consent comment blocks
-- Delete the `cookie-consent.js` file
+- Delete the `app-init.js` file
 
 ## Customization
 
-If you want to change the banner appearance, edit `cookie-consent.js`:
+If you want to change the banner appearance, edit `app-init.js`:
 
-**Change colors:**
-```javascript
-// Line 70 - Background gradient
-background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-
-// Line 95 - "Accept All" button
-background: white;
-color: #667eea;
-
-// Line 107 - "Essential Only" button
-background: rgba(255,255,255,0.2);
-color: white;
-```
-
-**Change text:**
-```javascript
-// Lines 75-85 - Banner text
-<h3>🍪 Cookie Notice</h3>
-<p>This site uses cookies for login sessions and privacy-focused analytics...</p>
-```
+The banner's HTML and inline styles are in `showConsentBanner()`.
 
 ## Testing
 
@@ -112,11 +97,12 @@ To test the cookie consent:
 
 1. Open your site in a browser
 2. Check browser console (F12) - should see no errors
-3. You should see the purple banner at the bottom
+3. You should see the banner at the bottom
 4. Click "Accept All" - banner disappears
 5. Refresh page - banner should NOT reappear
 6. Clear localStorage to reset: `localStorage.clear()` in console
 7. Refresh - banner should reappear
+8. In the Network tab, filter for `umami`: nothing should load until you click "Accept All"
 
 ## What Cookies Are Used
 
@@ -135,7 +121,7 @@ To test the cookie consent:
 
 ## Compliance Status
 
-✅ **GDPR (EU):** Compliant - users can opt-out before analytics loads
+✅ **GDPR (EU):** Compliant - analytics is opt-in and loads only after consent
 ✅ **PIPEDA (Canada):** Compliant - transparent cookie notice with choice
 ✅ **Best Practices:** Using privacy-focused analytics (Umami), not Google Analytics
 
@@ -143,7 +129,7 @@ To test the cookie consent:
 
 If you accidentally delete the cookie consent:
 
-1. Restore from Git: `git checkout cookie-consent.js`
+1. Restore from Git: `git checkout app-init.js`
 2. Re-add the `<script>` tag to all HTML files
 3. Look for the backup in `.git/` history
 
