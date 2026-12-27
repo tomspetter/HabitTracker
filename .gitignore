@@ -49,3 +49,7 @@ app/test_*.php
 # Database configuration with credentials
 app/.htaccess
 app/db_config.php
+
+# Private working notes (kept local, never published)
+TODO.md
+LAUNCH-CHECKLIST.md
