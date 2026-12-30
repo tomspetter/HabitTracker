@@ -1,6 +1,6 @@
 # Security Policy
 
-This describes ChainOfDots 2.2.0, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
+This describes ChainOfDots 2.3.0, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
 
 ## Reporting a Vulnerability
 
@@ -17,8 +17,8 @@ This is a personal project. I aim to reply within 7 days, and fixes are best eff
 
 | Version | Supported |
 | ------- | --------- |
-| 2.2.x   | Yes |
-| 2.0.x, 2.1.x | Please upgrade |
+| 2.3.x   | Yes |
+| 2.0.x to 2.2.x | Please upgrade |
 | 1.x     | No. Please upgrade: 2.0.0 fixes security problems in these versions |
 | Before 1.0 | No. Do not use |
 
@@ -35,6 +35,7 @@ See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md
 | Dates, colors and habit order | Plain text |
 | Sign-up date, and the day the account was last used | Plain text |
 | Devices kept logged in | Hashed (SHA-256) |
+| Reminder hour and time zone, for people who turned reminders on | Plain text |
 | Verification codes and reset tokens | Plain text, valid for 15 minutes and usable once |
 
 ### Habit name encryption
@@ -62,6 +63,12 @@ See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md
 - The browser gets a random 256-bit token in an HttpOnly, SameSite=Strict cookie, Secure over HTTPS. The database only holds its SHA-256 hash, so a leaked database can't be used to log in
 - Logging out forgets the device. Changing the password forgets every other device, and resetting it forgets all of them
 - The trade-off: anyone who can use an unlocked device can open the app. Changing the password, deleting the account and opening the admin page still need the password
+
+### Email reminders
+- Off until someone turns them on. The emails never mention habits
+- The link that turns them off works without logging in. Its random 128-bit token can't do anything else, and opening it changes nothing until the button is pressed, because mail scanners open links too
+- `send-reminders.php` only runs from the command line. It sends at most 200 emails a day, so sign-up and password codes still get through
+- Pressing "Unsubscribe" in a mail app makes Brevo block every email from the app. The job turns that person's reminders off, then lifts the block so they can still reset their password
 
 ### Email verification and password reset
 - New accounts must confirm their email with a 6-digit code

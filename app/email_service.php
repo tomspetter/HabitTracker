@@ -250,3 +250,56 @@ function sendPasswordResetEmail($email, $resetCode) {
 
     return sendEmail($email, '', 'Reset your ' . APP_NAME . ' password', $htmlContent, $textContent);
 }
+
+/**
+ * The daily reminder, for people who asked for it. It never says anything about
+ * their habits.
+ *
+ * @param string $email User's email address
+ * @param string $stopToken Turns the reminders off without logging in
+ * @return array Response from sendEmail()
+ */
+function sendReminderEmail($email, $stopToken) {
+    // APP_URL can be the website, so APP_LINK is where the app itself is
+    $app = rtrim(defined('APP_LINK') ? APP_LINK : APP_URL, '/') . '/';
+    $stop = $app . 'reminders.php?stop=' . $stopToken;
+
+    $htmlContent = '<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin: 0; padding: 24px 12px; background: #fafaff; font-family: Arial, sans-serif; line-height: 1.6; color: #1d1a4b;">
+    <div style="max-width: 480px; margin: 0 auto; padding: 32px 24px; background: #ffffff; border-radius: 20px; text-align: center;">
+        <h1 style="margin: 0 0 8px; font-size: 26px; line-height: 1.25;">Time to add today’s dot</h1>
+        <p style="margin: 0 0 24px; font-size: 16px;">You still have something to tick off today.</p>
+        <p style="margin: 0;"><a href="' . htmlspecialchars($app) . '" style="display: inline-block; padding: 14px 28px; border-radius: 14px; background: #1d1a4b; color: #ffffff; font-size: 16px; font-weight: bold; text-decoration: none;">Open ' . APP_NAME . '</a></p>
+    </div>
+    <p style="max-width: 480px; margin: 20px auto 0; font-size: 13px; text-align: center; color: #56538a;">You get this because you turned on reminders in ' . APP_NAME . '.<br><a href="' . htmlspecialchars($stop) . '" style="color: #56538a;">Turn off reminders</a> &nbsp;•&nbsp; <a href="https://chainofdots.com/privacy.html" style="color: #56538a;">Privacy Policy</a></p>
+</body>
+</html>';
+
+    $textContent = "Time to add today's dot\n\n"
+        . "You still have something to tick off today.\n\n"
+        . "Open " . APP_NAME . ": " . $app . "\n\n"
+        . "---\n"
+        . "You get this because you turned on reminders in " . APP_NAME . ".\n"
+        . "Turn off reminders: " . $stop . "\n"
+        . "Privacy Policy: https://chainofdots.com/privacy.html";
+
+    return sendEmail($email, '', 'Time to add today’s dot', $htmlContent, $textContent);
+}
+
+/** Any other call to Brevo's email API. Returns [HTTP status, decoded answer]. */
+function brevoRequest($method, $path) {
+    $ch = curl_init(preg_replace('#/email$#', '', BREVO_API_URL) . $path);
+    curl_setopt_array($ch, [
+        CURLOPT_CUSTOMREQUEST => $method,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_HTTPHEADER => ['accept: application/json', 'api-key: ' . BREVO_API_KEY],
+    ]);
+    $response = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return [$status, json_decode((string)$response, true) ?: []];
+}

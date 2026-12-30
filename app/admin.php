@@ -78,7 +78,7 @@ $count = function ($test) use (&$accounts) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Accounts - ChainOfDots</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="tracker.css?v=2.2.0">
+    <link rel="stylesheet" href="tracker.css?v=2.3.0">
     <link rel="stylesheet" href="admin.css?v=2.2.0">
 </head>
 <body class="tk">

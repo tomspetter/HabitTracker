@@ -19,6 +19,7 @@ define('EMAIL_FROM_NAME', 'ChainOfDots');
 
 // Application URLs (for email links)
 define('APP_URL', 'https://yourdomain.com'); // Change to your production URL
+define('APP_LINK', 'https://app.yourdomain.com'); // Where the app itself opens, for reminder emails
 define('APP_NAME', 'ChainOfDots');
 
 // Email Templates

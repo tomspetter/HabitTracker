@@ -85,6 +85,14 @@
 .tk .tk-next-up h3 { margin: 18px 0 8px; font-weight: 700; }
 .tk-next-up p { color: var(--soft); }
 
+.tk-next-up .tk-remind { max-width: 24em; margin: 0 auto; text-align: left; }
+.tk .tk-next-up .tk-remind h3 { text-align: center; }
+.tk-remind-time { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 0 36px; }
+.tk-remind-time select { padding: 9px 12px; border: 1.5px solid #8a89b5; border-radius: 12px; background: #fff; color: var(--ink); font: inherit; }
+.tk-remind-time span { color: var(--soft); }
+.tk .tk-remind > p { margin: 10px 0 0 36px; }
+.tk .tk-remind > p:empty { margin: 0; }
+
 /* Year view */
 .tk-year { padding-top: 72px; padding-bottom: 72px; }
 .tk-year h2 { font-size: 2.2rem; line-height: 1.1; font-weight: 800; letter-spacing: -.01em; margin-bottom: 18px; }

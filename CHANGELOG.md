@@ -5,6 +5,17 @@ All notable changes to ChainOfDots will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-30
+
+### Added
+- Daily email reminders, off until someone turns them on in Settings or after their first tick. They come at an hour the person picks, only when something is left to tick, never name habits, and pause after two weeks without a visit
+- Every reminder has a link that turns them off without logging in
+
+### Upgrading
+- Run `app/migrations/2026-12-30-reminders.sql` before uploading
+- Add `APP_LINK`, the address of the app itself, to `email_config.php`
+- Run `app/send-reminders.php` every 15 minutes with cron
+
 ## [2.2.0] - 2026-12-30
 
 ### Added

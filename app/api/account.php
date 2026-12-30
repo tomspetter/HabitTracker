@@ -5,6 +5,7 @@
  * Handles account management operations:
  * - Change password
  * - Delete account (with all associated data)
+ * - Email reminders
  */
 
 require_once __DIR__ . '/../config.php';
@@ -22,6 +23,55 @@ function requirePasswordTry($userId) {
     if (!allowTry('password', (string)$userId, 5, 900)) {
         jsonError('Too many wrong passwords. Try again in 15 minutes.', 429);
     }
+}
+
+// ============================================================================
+// EMAIL REMINDERS
+// ============================================================================
+
+if ($action === 'reminder') {
+    require_once __DIR__ . '/../email_service.php';
+    if (!EMAIL_ENABLED) {
+        echo json_encode(['success' => true, 'available' => false]);
+        exit;
+    }
+    $pdo = getDBConnection();
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $input = readJsonInput();
+        requireCsrf($input);
+        $hour = $input['hour'] ?? null; // null turns them off
+        if ($hour === null) {
+            $pdo->prepare("DELETE FROM reminders WHERE user_id = ?")->execute([$userId]);
+        } else {
+            $zone = textInput($input, 'timezone');
+            if (!is_int($hour) || $hour < 0 || $hour > 23) {
+                jsonError('Pick a time from the list.');
+            }
+            if (strlen($zone) > 64 || !in_array($zone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
+                jsonError('Your browser didn’t share a time zone we know, so reminders can’t be turned on here.');
+            }
+            // If the hour has already gone by, start tomorrow. Never more than one a day.
+            $now = new DateTime('now', new DateTimeZone($zone));
+            $lastDay = (int)$now->format('G') >= $hour ? $now->format('Y-m-d') : null;
+            $pdo->prepare("
+                INSERT INTO reminders (user_id, hour, timezone, stop_token, last_day) VALUES (?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE hour = VALUES(hour), timezone = VALUES(timezone),
+                    last_day = COALESCE(GREATEST(last_day, VALUES(last_day)), last_day, VALUES(last_day))
+            ")->execute([$userId, $hour, $zone, bin2hex(random_bytes(16)), $lastDay]);
+        }
+    }
+
+    $stmt = $pdo->prepare("SELECT hour, timezone FROM reminders WHERE user_id = ?");
+    $stmt->execute([$userId]);
+    $row = $stmt->fetch();
+    echo json_encode([
+        'success' => true,
+        'available' => true,
+        'hour' => $row ? (int)$row['hour'] : null,
+        'timezone' => $row ? $row['timezone'] : null,
+    ]);
+    exit;
 }
 
 // ============================================================================

@@ -53,7 +53,7 @@
     <script crossorigin="anonymous" integrity="sha384-5zTwgcsw1Dxbsbh3fMxXlVdHDNnuN1M0tr+UPPKrNbjRvcPfmphW6lq1H1De71uk" src="https://unpkg.com/@babel/standalone@8.1.9/babel.min.js"></script>
     <script crossorigin="anonymous" integrity="sha384-6kRQDsV2kVYRSENnw7WnekWKCx8/Lmv7rFKpDuR2AoIbjlBShlYcs3x0QlE3kuRh" src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
     <!-- Browsers keep these files for a week: change the number whenever one changes -->
-    <link rel="stylesheet" href="tracker.css?v=2.2.0">
+    <link rel="stylesheet" href="tracker.css?v=2.3.0">
     <style>
         body {
             margin: 0;
@@ -91,7 +91,7 @@
 
         const Footer = () => (
             <footer className="tk-footer">
-                <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.2.0</span>
+                <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.3.0</span>
                 <span className="tk-links">
                     <a href={`${SITE}privacy.html`}>Privacy</a>
                     <a href={`${SITE}terms.html`}>Terms</a>
@@ -795,6 +795,63 @@
         };
 
         // ====================================================================
+        // EMAIL REMINDERS
+        // Off until someone ticks the box. Changes are saved right away.
+        // ====================================================================
+        const hourName = (hour) => new Date(2026, 0, 1, hour).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+        const Reminders = ({ title, csrfToken }) => {
+            const [saved, setSaved] = useState(null); // what the server has, once we know
+            const [hour, setHour] = useState(19);
+            const [busy, setBusy] = useState(false);
+            const [note, setNote] = useState({});
+
+            useEffect(() => {
+                fetch('api/account.php?action=reminder').then(r => r.json()).then(result => {
+                    if (!result.success || !result.available) return;
+                    setSaved(result);
+                    if (result.hour !== null) setHour(result.hour);
+                }).catch(err => console.error('Failed to load reminders:', err));
+            }, []);
+
+            const save = async (newHour) => {
+                setNote({});
+                setBusy(true);
+                try {
+                    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                    setSaved(await postJSON('api/account.php?action=reminder', { hour: newHour, timezone, csrf_token: csrfToken }));
+                    if (newHour !== null) setHour(newHour);
+                    setNote({ good: newHour === null ? 'Reminders are off.' : `Saved. We’ll email you around ${hourName(newHour)}.` });
+                } catch (err) {
+                    setNote({ bad: problemText(err) });
+                } finally {
+                    setBusy(false);
+                }
+            };
+
+            if (!saved) return null; // email is off on this server, or it can't be reached
+            const on = saved.hour !== null;
+            return (
+                <div className="tk-remind">
+                    <h3>{title}</h3>
+                    <div className="tk-check">
+                        <input id="remind-input" type="checkbox" checked={on} disabled={busy} onChange={(e) => save(e.target.checked ? hour : null)} aria-describedby="remind-hint" />
+                        <label htmlFor="remind-input">Email me a reminder</label>
+                        <p id="remind-hint" className="tk-hint">Only on days with something left to tick. It never names your habits, and it pauses if you’re away for two weeks.</p>
+                    </div>
+                    <div className="tk-remind-time">
+                        <label htmlFor="remind-hour">Around</label>
+                        <select id="remind-hour" value={hour} disabled={busy} onChange={(e) => (on ? save(Number(e.target.value)) : setHour(Number(e.target.value)))}>
+                            {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourName(h)}</option>)}
+                        </select>
+                        {on && <span>{saved.timezone.replace(/_/g, ' ')} time</span>}
+                    </div>
+                    <p className={note.bad ? 'tk-error' : 'tk-good'} role="status">{note.bad || note.good}</p>
+                </div>
+            );
+        };
+
+        // ====================================================================
         // TRACKER SCREEN
         // ====================================================================
 
@@ -815,7 +872,7 @@
             });
         };
 
-        const Tracker = ({ habits, habitData, loadState, saveProblem, onToggle, onSaveHabits, onRetryLoad, onRetrySave, onNavigate, onLogout }) => {
+        const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggle, onSaveHabits, onRetryLoad, onRetrySave, onNavigate, onLogout }) => {
             const [todayKey, setTodayKey] = useState(localDayKey());
             const [openDay, setOpenDay] = useState(null); // null means today
             const [pickedId, setPickedId] = useState(null); // null means all habits
@@ -980,18 +1037,25 @@
                                                 );
                                             })}
                                         </ul>
-                                        <div role="status">
+                                        <div className={firstTickToday ? 'tk-next-up' : undefined}>
+                                            <div role="status">
+                                                {firstTickToday && (
+                                                    <React.Fragment>
+                                                        <h2>That’s your first dot!</h2>
+                                                        <p>Come back tomorrow to link the next one. Did it yesterday too? Pick that day in the year below and tick it.</p>
+                                                    </React.Fragment>
+                                                )}
+                                            </div>
                                             {firstTickToday && (
-                                                <div className="tk-next-up">
-                                                    <h2>That’s your first dot!</h2>
-                                                    <p>Come back tomorrow to link the next one. Did it yesterday too? Pick that day in the year below and tick it.</p>
+                                                <React.Fragment>
+                                                    <Reminders title="Want a daily nudge?" csrfToken={csrfToken} />
                                                     {!isInstalled() && (
                                                         <React.Fragment>
                                                             <h3>Make it easy to come back</h3>
                                                             <InstallHelp />
                                                         </React.Fragment>
                                                     )}
-                                                </div>
+                                                </React.Fragment>
                                             )}
                                         </div>
                                         <div className="tk-actions">
@@ -1294,6 +1358,11 @@
                                     </React.Fragment>
                                 )}
                             </div>
+                        </section>
+
+                        <section>
+                            <div><h2>Emails</h2></div>
+                            <div><Reminders title="Daily reminder" csrfToken={csrfToken} /></div>
                         </section>
 
                         <section>
@@ -1631,6 +1700,7 @@
             return (
                 <Tracker
                     {...shared}
+                    csrfToken={csrfToken}
                     saveProblem={saveProblem}
                     onToggle={toggleDay}
                     onSaveHabits={change}

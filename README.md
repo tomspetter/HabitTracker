@@ -1,6 +1,6 @@
 # ChainOfDots - Simple Habit Tracking
 
-**Version: 2.2.0**
+**Version: 2.3.0**
 
 A beautiful, minimalist habit tracker with a year-at-a-glance view. Track up to 6 daily habits with color-coded circular dots inspired by GitHub's contribution graph.
 
@@ -65,6 +65,7 @@ No installation needed to try it out!
 
 ### Security & Privacy
 - **AES-256 Encryption**: Habit names encrypted server-side with user-specific keys
+- **Email Reminders**: Optional daily reminder at a time each person picks. Off by default
 - **Email Verification**: Required email verification for new account registration
 - **Password Reset Flow**: Secure 3-step password recovery with verification codes
 - **Bcrypt Password Hashing**: Industry-standard password encryption (never stored in plain text)
@@ -165,7 +166,11 @@ No installation needed to try it out!
 10. Click "Launch App" to access the habit tracker at `http://localhost:8000/app/`
 11. Click "Register" to create your account
 12. Check your email for the 6-digit verification code
-13. Start tracking your habits!
+13. **Optional: email reminders.** Set `APP_LINK` in `email_config.php` to the app's address, then add this to cron:
+    ```
+    0,15,30,45 * * * * php /path/to/app/send-reminders.php
+    ```
+14. Start tracking your habits!
 
 ### Email DNS Setup (for production)
 
@@ -523,6 +528,8 @@ ChainOfDots/
 │   ├── app-init.js     # Copy of the cookie consent banner
 │   ├── install.js      # Lets the app offer its own "Add to home screen" button
 │   ├── manifest.webmanifest  # Name and icons for the home screen
+│   ├── reminders.php   # The "turn off reminders" link in reminder emails
+│   ├── send-reminders.php  # Sends the reminders, run by cron
 │   ├── admin.php       # Account counts for whoever runs the app (set ADMIN_EMAIL)
 │   ├── config.php      # Configuration, encryption, and database functions
 │   ├── security.php    # Sessions, rate limits and input checks
