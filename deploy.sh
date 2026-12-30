@@ -7,9 +7,10 @@
 # Needs a "chainofdots" entry in ~/.ssh/config.
 #
 # - Only the files listed below are uploaded. Add new ones here.
-# - Nothing on the server is deleted.
+# - Nothing in the live site or app is deleted.
 # - Live settings (app/.htaccess, .env, email_config.php) are never touched.
-# - Replaced files are saved first, in ~/deploy-backups on the server.
+# - Replaced files are saved first, in ~/deploy-backups on the server. The newest
+#   4 backups are kept, and older ones are cleared after a deploy that worked.
 # - Database changes in app/migrations/ are not run. Do those by hand, first.
 
 set -euo pipefail
@@ -20,6 +21,7 @@ SITE_DIR=public_html
 APP_DIR=app.chainofdots.com
 SITE_URL=https://chainofdots.com
 APP_URL=https://app.chainofdots.com
+KEEP_BACKUPS=4
 
 SITE_FILES=(
     .htaccess .well-known/security.txt
@@ -139,4 +141,10 @@ fi
 echo "The replaced files are saved on the server in ~/$backup"
 echo "To undo: $undo"
 [ "$problems" = 0 ] || stop "uploaded, but a check failed. See above."
+
+# Clear old backups. Only folders named like 2026-12-30-124140 count, and those
+# names sort by date.
+d='[0-9][0-9]'
+remote "cd deploy-backups && ls -d $d$d-$d-$d-$d$d$d | sort -r | tail -n +$((KEEP_BACKUPS + 1)) | while read -r old; do rm -rf \"./\$old\" && echo \"Cleared old backup \$old\"; done" \
+    || echo "Note: couldn't clear old backups. The deploy itself is fine."
 echo "Done."
