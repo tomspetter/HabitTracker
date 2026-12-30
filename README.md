@@ -544,6 +544,7 @@ ChainOfDots/
 │   ├── QUICK_REFERENCE.md  # Quick setup guide
 │   ├── .env.example    # Environment variables template
 │   └── .htaccess.example   # Apache environment config example
+├── deploy.sh           # Uploads the live site (rsync over SSH)
 ├── README.md           # This file
 └── .gitignore          # Excludes sensitive files (app/.htaccess, email_config.php, etc.)
 ```
