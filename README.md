@@ -1,6 +1,6 @@
 # ChainOfDots - Simple Habit Tracking
 
-**Version: 2.1.0**
+**Version: 2.2.0**
 
 A beautiful, minimalist habit tracker with a year-at-a-glance view. Track up to 6 daily habits with color-coded circular dots inspired by GitHub's contribution graph.
 
@@ -395,7 +395,7 @@ See [docs/SECURITY.md](docs/SECURITY.md) for complete security documentation.
 - Secure password reset flow with verification codes
 - **Bcrypt password hashing** - passwords never stored in plain text
 - Server-side session management
-- Session timeout (1 hour with automatic renewal)
+- Session timeout (1 hour), with an optional "Keep me logged in" for 30 days
 - Password length validation (8-72 characters)
 
 ### Attack Prevention
@@ -521,6 +521,8 @@ ChainOfDots/
 │   ├── index.html      # Habit tracker (React frontend)
 │   ├── tracker.css     # App styles
 │   ├── app-init.js     # Copy of the cookie consent banner
+│   ├── install.js      # Lets the app offer its own "Add to home screen" button
+│   ├── manifest.webmanifest  # Name and icons for the home screen
 │   ├── admin.php       # Account counts for whoever runs the app (set ADMIN_EMAIL)
 │   ├── config.php      # Configuration, encryption, and database functions
 │   ├── security.php    # Sessions, rate limits and input checks

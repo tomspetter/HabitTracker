@@ -5,7 +5,7 @@
  * Configuration file for the habit tracker with MySQL database support
  * and server-side encryption for habit names.
  *
- * @version 2.1.0
+ * @version 2.2.0
  *
  * ENCRYPTION SECURITY MODEL:
  * - Habit names are encrypted server-side using AES-256-CBC
@@ -26,7 +26,7 @@
 // APPLICATION VERSION
 // ============================================================================
 
-define('APP_VERSION', '2.1.0');
+define('APP_VERSION', '2.2.0');
 
 // Load local development settings if present (git-ignored)
 if (file_exists(__DIR__ . '/config.local.php')) {
@@ -196,6 +196,7 @@ function decryptHabitName($encryptedData, $userId) {
 
 // Security settings
 define('SESSION_TIMEOUT', 3600); // 1 hour in seconds
+define('KEEP_LOGIN_DAYS', 30);   // "Keep me logged in", counted from the last visit
 define('MAX_LOGIN_ATTEMPTS', 5);
 define('LOGIN_LOCKOUT_TIME', 900); // 15 minutes in seconds
 

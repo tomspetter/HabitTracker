@@ -85,6 +85,8 @@ if ($action === 'change_password') {
 
         clearTries('password', (string)$userId);
 
+        forgetAllLogins($userId, true);
+
         // Other devices are logged out, because their sessions hold the old password's fingerprint
         session_regenerate_id(true);
         $_SESSION['password_check'] = passwordFingerprint($newPasswordHash);
@@ -158,6 +160,7 @@ if ($action === 'delete_account') {
         clearTries('login', $email);
         clearTries('password', (string)$userId);
 
+        forgetLogin();
         endSession();
 
         echo json_encode([

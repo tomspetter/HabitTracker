@@ -119,7 +119,8 @@ if ($action === 'verify') {
         // Remove pending registration
         removePendingRegistration($email);
 
-        $token = startUserSession(getUserByEmail($email));
+        $user = getUserByEmail($email);
+        $token = startUserSession($user, ($input['keep'] ?? false) === true ? keepLogin($user['id']) : null);
 
         echo json_encode([
             'success' => true,
@@ -209,7 +210,8 @@ if ($action === 'login') {
         }
     }
 
-    $token = startUserSession($user);
+    forgetLogin(); // whoever was remembered here before
+    $token = startUserSession($user, ($input['keep'] ?? false) === true ? keepLogin($user['id']) : null);
 
     echo json_encode([
         'success' => true,
@@ -227,6 +229,7 @@ if ($action === 'login') {
 // ============================================================================
 
 if ($action === 'logout') {
+    forgetLogin();
     endSession();
     echo json_encode(['success' => true]);
     exit;
@@ -244,11 +247,35 @@ if ($action === 'check') {
                 'email' => $_SESSION['email'],
                 'user_hash' => $_SESSION['user_hash']
             ],
+            'kept' => !empty($_SESSION['kept']),
             'csrf_token' => csrfToken()
         ]);
     } else {
         echo json_encode(['loggedIn' => false]);
     }
+    exit;
+}
+
+// ============================================================================
+// KEEP ME LOGGED IN - change it later, from Settings
+// ============================================================================
+
+if ($action === 'keep') {
+    requireLogin();
+    requireCsrf($input);
+
+    forgetLogin();
+    $_SESSION['kept'] = false;
+    if (($input['keep'] ?? false) === true) {
+        $keepToken = keepLogin($_SESSION['user_id']);
+        if ($keepToken === null) {
+            jsonError('That didn’t work. Try again in a minute.', 500);
+        }
+        $_SESSION['kept'] = true;
+        $_SESSION['csrf_token'] = hash_hmac('sha256', 'csrf', $keepToken);
+    }
+
+    echo json_encode(['success' => true, 'kept' => $_SESSION['kept'], 'csrf_token' => csrfToken()]);
     exit;
 }
 
@@ -371,6 +398,7 @@ if ($action === 'reset-password') {
         // Clear all verification codes for this email
         clearVerificationCodes($email);
         clearTries('login', $email);
+        forgetAllLogins($user['id']);
 
         echo json_encode([
             'success' => true,

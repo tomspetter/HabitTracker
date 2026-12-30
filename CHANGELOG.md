@@ -5,6 +5,17 @@ All notable changes to ChainOfDots will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-30
+
+### Added
+- "Keep me logged in", for 30 days from the last visit. It is ticked by default and can be turned off at log in or in Settings. Run `app/migrations/2026-12-30-kept-logins.sql` before uploading
+- The app can be added to a phone's home screen
+- New people can type or pick their first habit right on the first screen
+
+### Changed
+- The tracker says to tap the circle until the first tick, and says what to do next after it
+- Empty circles show a faint tick, and "Add a habit" no longer stands out more than the circles
+
 ## [2.1.0] - 2026-12-30
 
 ### Added

@@ -23,6 +23,10 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <meta name="theme-color" content="#fafaff">
+    <!-- Add to home screen -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="apple-mobile-web-app-title" content="ChainOfDots">
+    <script src="install.js"></script>
     <!-- ═══════════════════════════════════════════════════════════════════════
          🍪 COOKIE CONSENT - REQUIRED FOR GDPR/PIPEDA COMPLIANCE
          ═══════════════════════════════════════════════════════════════════════
@@ -86,7 +90,7 @@
 
         const Footer = () => (
             <footer className="tk-footer">
-                <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.1.0</span>
+                <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.2.0</span>
                 <span className="tk-links">
                     <a href={`${SITE}privacy.html`}>Privacy</a>
                     <a href={`${SITE}terms.html`}>Terms</a>
@@ -135,7 +139,16 @@
             </div>
         );
 
+        const KeepLoggedIn = ({ checked, onChange, disabled }) => (
+            <div className="tk-check">
+                <input id="keep-input" type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} disabled={disabled} aria-describedby="keep-hint" />
+                <label htmlFor="keep-input">Keep me logged in</label>
+                <p id="keep-hint" className="tk-hint">So ticking off a habit takes one tap, not a password every time. Lasts 30 days from your last visit, using a cookie. Untick it on a shared computer.</p>
+            </div>
+        );
+
         const LoginScreen = ({ onLogin, notice }) => {
+            const [keep, setKeep] = useState(true);
             const [email, setEmail] = useState('');
             const [password, setPassword] = useState('');
             const [verificationCode, setVerificationCode] = useState('');
@@ -373,6 +386,7 @@
                             body: JSON.stringify({
                                 email,
                                 code: verificationCode,
+                                keep,
                                 csrf_token: csrfData.csrf_token
                             })
                         });
@@ -381,7 +395,7 @@
 
                         if (data.success) {
                             // User is now logged in
-                            onLogin(data.user.email, data.csrf_token);
+                            onLogin(data.user.email, data.csrf_token, keep);
                         } else {
                             setError(data.error);
                         }
@@ -394,6 +408,7 @@
                             body: JSON.stringify({
                                 email,
                                 password,
+                                keep,
                                 csrf_token: csrfData.csrf_token
                             })
                         });
@@ -401,7 +416,7 @@
                         const data = await response.json();
 
                         if (data.success) {
-                            onLogin(data.user.email, data.csrf_token);
+                            onLogin(data.user.email, data.csrf_token, keep);
                         } else {
                             setError(data.error);
                         }
@@ -467,6 +482,7 @@
                                 {view === 'reset-password' && (
                                     <Field id="new-password-input" label="New password" hint="At least 8 characters." type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required disabled={loading} autoFocus />
                                 )}
+                                {(view === 'login' || view === 'signup') && <KeepLoggedIn checked={keep} onChange={setKeep} disabled={loading} />}
                                 {message && <p className="tk-good" role="status">{message}</p>}
                                 {error && <p className="tk-error" role="alert">{error}</p>}
                                 <button type="submit" className="tk-btn tk-wide" disabled={loading || notReady}>{loading ? screen.busy : screen.action}</button>
@@ -599,8 +615,7 @@
             const [draft, setDraft] = useState(() => {
                 if (!adding) return habits.map(h => ({ ...h }));
                 const free = HABIT_COLORS.find(c => !habits.some(h => h.color === c.value)) || HABIT_COLORS[0];
-                const id = `new-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`; // until the server gives it one
-                return [{ id, name: '', color: free.value }];
+                return [{ id: newHabitId(), name: '', color: free.value }];
             });
             const [paletteFor, setPaletteFor] = useState(adding ? draft[0].id : null);
             const [showErrors, setShowErrors] = useState(false);
@@ -724,6 +739,60 @@
             );
         };
 
+        const newHabitId = () => `new-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`; // until the server gives it one
+
+        // The very first habit, added right on the page instead of in a dialog.
+        const FirstHabit = ({ onSave }) => {
+            const [name, setName] = useState('');
+            const [error, setError] = useState('');
+            const add = (habitName) => onSave([{ type: 'add', habit: newHabitId(), name: habitName, color: HABIT_COLORS[0].value }]);
+            const submit = (e) => {
+                e.preventDefault();
+                if (name.trim()) return add(name.trim());
+                setError('Type a habit, or pick one below.');
+                document.getElementById('first-habit').focus();
+            };
+            return (
+                <div className="tk-note tk-first">
+                    <h2>Pick your first habit</h2>
+                    <p>Choose something small you want to do every day. You can add more later.</p>
+                    <form onSubmit={submit} noValidate>
+                        <Field id="first-habit" label="What do you want to do every day?" type="text" maxLength={60} autoComplete="off" value={name} error={error} onChange={(e) => { setName(e.target.value); setError(''); }} />
+                        <button type="submit" className="tk-btn">Start this habit</button>
+                    </form>
+                    <p id="first-ideas">Or pick one:</p>
+                    <div className="tk-ideas" role="group" aria-labelledby="first-ideas">
+                        {['Read', 'Walk', 'Stretch', 'Drink water', 'Meditate'].map(idea => <button key={idea} type="button" onClick={() => add(idea)}>{idea}</button>)}
+                    </div>
+                </div>
+            );
+        };
+
+        // ====================================================================
+        // ADD TO HOME SCREEN
+        // ====================================================================
+        const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+        const InstallHelp = () => {
+            const [ready, setReady] = useState(!!window.installPrompt);
+            useEffect(() => {
+                const check = () => setReady(!!window.installPrompt);
+                window.addEventListener('installchange', check);
+                return () => window.removeEventListener('installchange', check);
+            }, []);
+            const install = () => {
+                window.installPrompt.prompt();
+                window.installPrompt = null; // each one works once
+                setReady(false);
+            };
+            // iPads call themselves Macs, but only they have a touch screen
+            const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+            if (ready) return <button type="button" className="tk-btn tk-line tk-small" onClick={install}>Add to home screen</button>;
+            return <p>{isApple
+                ? 'Tap your browser’s Share button, then “Add to Home Screen”. You’ll need to log in once more when you first open it from there.'
+                : 'Open your browser’s menu and choose “Install” or “Add to home screen”.'}</p>;
+        };
+
         // ====================================================================
         // TRACKER SCREEN
         // ====================================================================
@@ -769,6 +838,18 @@
             const picked = habits.length === 1 ? habits[0] : habits.find(h => h.id === pickedId) || null;
             const months = React.useMemo(() => buildMonths(todayKey), [todayKey]);
             const done = (habit, key) => !!(habitData[habit.id] || {})[key];
+
+            // Until the first tick, say how it works. After it, say what comes next.
+            const ticks = countDays(habitData);
+            const firstTickToday = ticks === 1 && habits.some(h => done(h, todayKey));
+
+            // The first habit replaces its form, so move on to its circle.
+            const hadHabits = React.useRef(habits.length > 0 || loadState !== 'ready');
+            useEffect(() => {
+                if (loadState !== 'ready') return;
+                if (!hadHabits.current && habits.length > 0) document.querySelector('.tk-dab').focus({ preventScroll: true });
+                hadHabits.current = habits.length > 0;
+            }, [habits.length > 0, loadState]);
 
             const doneCount = habits.filter(h => done(h, day)).length;
             const left = habits.length - doneCount;
@@ -879,15 +960,10 @@
                             )}
                             <div className="tk-panel">
                                 {!ready && <LoadNote loadState={loadState} onRetryLoad={onRetryLoad} />}
-                                {ready && habits.length === 0 && (
-                                    <div className="tk-note">
-                                        <h2>Pick your first habit</h2>
-                                        <p>Choose something small you want to do every day. You can add up to {MAX_HABITS}.</p>
-                                        <button type="button" className="tk-btn" onClick={() => setDialog('add')}>Add a habit</button>
-                                    </div>
-                                )}
+                                {ready && habits.length === 0 && <FirstHabit onSave={onSaveHabits} />}
                                 {ready && habits.length > 0 && (
                                     <React.Fragment>
+                                        {ticks === 0 && isToday && <p className="tk-how">{habits.length === 1 ? 'Done it today? Tap the circle.' : 'Done one today? Tap its circle.'}</p>}
                                         <ul className={`tk-dabs${habits.length > 4 ? ' tk-many' : ''}${habits.length === 1 ? ' tk-one' : ''}`} style={{ '--n': habits.length }}>
                                             {habits.map((habit, i) => {
                                                 const on = done(habit, day);
@@ -903,8 +979,22 @@
                                                 );
                                             })}
                                         </ul>
+                                        <div role="status">
+                                            {firstTickToday && (
+                                                <div className="tk-next-up">
+                                                    <h2>That’s your first dot!</h2>
+                                                    <p>Come back tomorrow to link the next one. Did it yesterday too? Pick that day in the year below and tick it.</p>
+                                                    {!isInstalled() && (
+                                                        <React.Fragment>
+                                                            <h3>Make it easy to come back</h3>
+                                                            <InstallHelp />
+                                                        </React.Fragment>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
                                         <div className="tk-actions">
-                                            {habits.length < MAX_HABITS && <button type="button" className="tk-btn" onClick={() => setDialog('add')}>Add a habit</button>}
+                                            {habits.length < MAX_HABITS && <button type="button" className="tk-btn tk-line" onClick={() => setDialog('add')}>Add a habit</button>}
                                             <button type="button" className="tk-btn tk-line" onClick={() => setDialog('edit')}>Edit habits</button>
                                         </div>
                                     </React.Fragment>
@@ -1106,7 +1196,7 @@
             );
         };
 
-        const Settings = ({ email, csrfToken, habits, habitData, loadState, onSaveNow, onReload, onDeleted, onNavigate, onLogout }) => {
+        const Settings = ({ email, kept, onKept, csrfToken, habits, habitData, loadState, onSaveNow, onReload, onDeleted, onNavigate, onLogout }) => {
             const [current, setCurrent] = useState('');
             const [next, setNext] = useState('');
             const [again, setAgain] = useState('');
@@ -1133,6 +1223,22 @@
                     setPasswordNote({ bad: problemText(err) });
                 } finally {
                     setSaving(false);
+                }
+            };
+
+            const [keepNote, setKeepNote] = useState('');
+            const [keepBusy, setKeepBusy] = useState(false);
+            const changeKeep = async (keep) => {
+                setKeepNote('');
+                setKeepBusy(true);
+                try {
+                    await onSaveNow(); // the reply brings a new token, so finish with the old one
+                    const result = await postJSON('api/auth.php?action=keep', { keep, csrf_token: csrfToken });
+                    onKept(result.kept, result.csrf_token);
+                } catch (err) {
+                    setKeepNote(problemText(err));
+                } finally {
+                    setKeepBusy(false);
                 }
             };
 
@@ -1173,6 +1279,21 @@
                     <main className="tk-wrap tk-settings">
                         <h1 tabIndex={-1}>Settings</h1>
                         <p className="tk-who">Logged in as <strong>{email}</strong></p>
+
+                        <section>
+                            <div><h2>This device</h2></div>
+                            <div>
+                                <KeepLoggedIn checked={kept} onChange={changeKeep} disabled={keepBusy} />
+                                {keepNote && <p className="tk-error" role="alert">{keepNote}</p>}
+                                {!isInstalled() && (
+                                    <React.Fragment>
+                                        <h3 className="tk-gap">Add to home screen</h3>
+                                        <p>Opens like an app, with its own icon.</p>
+                                        <InstallHelp />
+                                    </React.Fragment>
+                                )}
+                            </div>
+                        </section>
 
                         <section>
                             <div><h2>Password</h2></div>
@@ -1236,6 +1357,7 @@
             const [isLoggedIn, setIsLoggedIn] = useState(false);
             const [email, setEmail] = useState('');
             const [csrfToken, setCsrfToken] = useState('');
+            const [kept, setKept] = useState(false); // stays logged in on this device
             const [loading, setLoading] = useState(true);
             const [currentPage, setCurrentPage] = useState('tracker');
             const [loadState, setLoadState] = useState('loading'); // 'loading', 'ready' or 'error'
@@ -1255,6 +1377,7 @@
                             setIsLoggedIn(true);
                             setEmail(data.user.email);
                             setCsrfToken(data.csrf_token);
+                            setKept(data.kept);
                             await loadData();
                         }
                     } catch (err) {
@@ -1448,7 +1571,8 @@
                 }
             };
 
-            const handleLogin = (user, token) => {
+            const handleLogin = (user, token, keep) => {
+                setKept(keep);
                 setIsLoggedIn(true);
                 setEmail(user);
                 setCsrfToken(token);
@@ -1493,6 +1617,8 @@
                     <Settings
                         {...shared}
                         email={email}
+                        kept={kept}
+                        onKept={(keep, token) => { setKept(keep); setCsrfToken(token); }}
                         csrfToken={csrfToken}
                         onSaveNow={saveNow}
                         onReload={() => { pending.current = []; return loadData(); }} // the restored file replaces everything

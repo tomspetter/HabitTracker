@@ -124,7 +124,7 @@
           <li>HTTP-only cookies (cannot be accessed by JavaScript)</li>
           <li>SameSite=Strict (CSRF protection)</li>
           <li>Secure flag on HTTPS connections</li>
-          <li>1-hour inactivity timeout</li>
+          <li>1-hour inactivity timeout, unless you chose to stay logged in on that device</li>
         </ul>
         <h3>Rate Limiting</h3>
         <p>
@@ -180,6 +180,7 @@
         <h3>Essential Cookies (Always Active)</h3>
         <ul>
           <li><strong>PHP Session Cookie (PHPSESSID):</strong> Required for login authentication. Deleted when you close your browser.</li>
+          <li><strong>Keep Me Logged In Cookie (chainofdots_login):</strong> Only set if “Keep me logged in” is ticked when you log in or sign up. It saves you typing your password each time you tick off a habit, and lasts 30 days from your last visit. Untick the box, turn it off in Settings, or log out to remove it.</li>
         </ul>
         <h3>Optional Cookies</h3>
         <ul>
@@ -221,6 +222,7 @@
           <li><strong>Deleted Accounts:</strong> Immediately removed from active database; backups deleted within 14 days</li>
           <li><strong>Verification Codes:</strong> Automatically deleted after 15 minutes</li>
           <li><strong>Session Data:</strong> Deleted after 1 hour of inactivity or when you log out</li>
+          <li><strong>Remembered Devices:</strong> If you keep a device logged in, a scrambled (hashed) code for it is kept for 30 days from your last visit there, or until you log out or change your password on another device</li>
           <li><strong>Rate Limiting Data:</strong> To block abuse, I count password attempts and email code requests using a scrambled (hashed) version of your email or IP address. Counts expire after 15 minutes, or 24 hours for the daily limit on codes, and are then cleared automatically</li>
         </ul>
       </section>

@@ -32,13 +32,14 @@ SITE_FILES=(
     images/logo-dark.svg images/logo.svg images/preview.png
 )
 APP_FILES=(
-    index.html app-init.js tracker.css
+    index.html app-init.js install.js tracker.css manifest.webmanifest
     admin.php admin.css
     config.php security.php email_service.php verification_helpers.php
     api/.htaccess api/account.php api/auth.php api/data.php
     apple-touch-icon.png favicon.ico favicon.svg
     fonts/gabarito.woff2
     images/logo-dark.svg images/logo.svg
+    images/icon-192.png images/icon-512.png images/icon-maskable-512.png
 )
 # In git, but not needed on the server
 NOT_UPLOADED='^(docs/|app/migrations/|app/schema\.sql$|app/email_config\.sample\.php$|(README|CHANGELOG)\.md$|LICENSE$|\.gitignore$|deploy\.sh$)'

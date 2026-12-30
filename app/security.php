@@ -108,8 +108,12 @@ function recordUse() {
     }
 }
 
-/** Start a logged-in session with a new session ID and CSRF token. */
-function startUserSession($user) {
+/**
+ * Start a logged-in session with a new session ID and CSRF token.
+ * $keepToken is set on a device that stays logged in. Its CSRF token is made from
+ * that, so a tab left open still works after its session is renewed.
+ */
+function startUserSession($user, $keepToken = null) {
     session_regenerate_id(true);
     $_SESSION = [
         'user_id' => $user['id'],
@@ -117,7 +121,11 @@ function startUserSession($user) {
         'email' => $user['email'],
         'password_check' => passwordFingerprint($user['password_hash']),
         'last_activity' => time(),
+        'kept' => $keepToken !== null,
     ];
+    if ($keepToken !== null) {
+        $_SESSION['csrf_token'] = hash_hmac('sha256', 'csrf', $keepToken);
+    }
     recordUse();
     return csrfToken();
 }
@@ -129,11 +137,124 @@ function endSession() {
     }
 }
 
+// "Keep me logged in". The browser holds a random token in a cookie, and the
+// database only its hash, so a leaked database can't be used to log in.
+
+const KEEP_COOKIE = 'chainofdots_login';
+
+function setKeepCookie($token, $expires) {
+    setcookie(KEEP_COOKIE, $token, [
+        'expires' => $expires,
+        'path' => '/',
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Strict',
+    ]);
+}
+
+/** The token in this browser's cookie, or null. */
+function keepToken() {
+    $token = $_COOKIE[KEEP_COOKIE] ?? '';
+    return is_string($token) && preg_match('/^[0-9a-f]{64}$/D', $token) ? $token : null;
+}
+
+/** Remember this device. Returns its token, or null if that didn't work. */
+function keepLogin($userId) {
+    $token = bin2hex(random_bytes(32));
+    try {
+        $pdo = getDBConnection();
+        $pdo->exec("DELETE FROM kept_logins WHERE expires_at < NOW()");
+        $pdo->prepare("INSERT INTO kept_logins (token_hash, user_id, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? DAY))")
+            ->execute([hash('sha256', $token), $userId, KEEP_LOGIN_DAYS]);
+    } catch (PDOException $e) {
+        error_log('Keeping a login failed: ' . $e->getMessage()); // they are still logged in for now
+        return null;
+    }
+    setKeepCookie($token, time() + KEEP_LOGIN_DAYS * 86400);
+    return $token;
+}
+
+/** Stop remembering this device. */
+function forgetLogin() {
+    if ($token = keepToken()) {
+        try {
+            getDBConnection()->prepare("DELETE FROM kept_logins WHERE token_hash = ?")->execute([hash('sha256', $token)]);
+        } catch (PDOException $e) {
+            error_log('Forgetting a login failed: ' . $e->getMessage());
+        }
+    }
+    if (isset($_COOKIE[KEEP_COOKIE])) {
+        setKeepCookie('', 1);
+    }
+    unset($_COOKIE[KEEP_COOKIE]);
+}
+
+/** Stop remembering an account's devices, except this one if $exceptThis. */
+function forgetAllLogins($userId, $exceptThis = false) {
+    $token = $exceptThis ? keepToken() : null;
+    getDBConnection()->prepare("DELETE FROM kept_logins WHERE user_id = ? AND token_hash <> ?")
+        ->execute([$userId, $token ? hash('sha256', $token) : '']);
+}
+
+/** Log back in on a remembered device. */
+function resumeLogin() {
+    $token = keepToken();
+    if (!$token) {
+        return false;
+    }
+    try {
+        $stmt = getDBConnection()->prepare("
+            SELECT u.* FROM kept_logins k JOIN users u ON u.id = k.user_id
+            WHERE k.token_hash = ? AND k.expires_at > NOW()
+        ");
+        $stmt->execute([hash('sha256', $token)]);
+        $user = $stmt->fetch();
+    } catch (PDOException $e) {
+        error_log('Resuming a login failed: ' . $e->getMessage());
+        return false;
+    }
+    if (!$user) {
+        forgetLogin();
+        return false;
+    }
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        session_start();
+    }
+    startUserSession($user, $token);
+    return true;
+}
+
+/** Once a day, count the 30 days again from now. */
+function extendKeptLogin() {
+    $today = date('Y-m-d');
+    $token = keepToken();
+    if (empty($_SESSION['kept']) || !$token || ($_SESSION['kept_until_set'] ?? '') === $today) {
+        return;
+    }
+    try {
+        $stmt = getDBConnection()->prepare("UPDATE kept_logins SET expires_at = DATE_ADD(NOW(), INTERVAL ? DAY) WHERE token_hash = ?");
+        $stmt->execute([KEEP_LOGIN_DAYS, hash('sha256', $token)]);
+        setKeepCookie($token, time() + KEEP_LOGIN_DAYS * 86400);
+        $_SESSION['kept_until_set'] = $today;
+    } catch (PDOException $e) {
+        error_log('Extending a login failed: ' . $e->getMessage());
+    }
+}
+
+/** True if someone is logged in, or this device was told to keep them logged in. */
+function isLoggedIn() {
+    if (!hasValidSession() && !resumeLogin()) {
+        return false;
+    }
+    extendKeptLogin();
+    return true;
+}
+
 /**
  * True while the session is logged in, was used within the last hour, and the
  * account still exists with the same password.
  */
-function isLoggedIn() {
+function hasValidSession() {
     if (!isset($_SESSION['user_id'], $_SESSION['email'])) {
         return false;
     }

@@ -105,6 +105,16 @@ CREATE TABLE IF NOT EXISTS verification_codes (
     INDEX idx_code (code, code_type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Devices where someone chose to stay logged in
+CREATE TABLE IF NOT EXISTS kept_logins (
+    token_hash CHAR(64) NOT NULL PRIMARY KEY,  -- SHA-256; the token itself is only in the browser's cookie
+    user_id INT NOT NULL,
+    expires_at DATETIME NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_kept_user (user_id),
+    INDEX idx_kept_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Clean up expired records (optional - can be run periodically via cron)
 -- DELETE FROM pending_registrations WHERE expires_at < NOW();
 -- DELETE FROM verification_codes WHERE expires_at < NOW();

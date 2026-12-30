@@ -82,7 +82,7 @@
                 #cookie-consent-banner button:focus-visible { outline: 3px solid #ff9627; outline-offset: 3px; }
                 @media (max-width: 520px) { #cookie-consent-banner { left: 10px; right: 10px; bottom: 10px; padding: 16px 18px; } #cookie-consent-banner div { width: 100%; } #cookie-consent-banner button { flex: 1; } }
             </style>
-            <p>One cookie keeps you logged in, and the app needs it. Can we also count visits with Umami, a privacy-focused analytics service?</p>
+            <p>The app needs cookies to keep you logged in. Can we also count visits with Umami, a privacy-focused analytics service?</p>
             <div>
                 <button type="button" id="cookie-essential-only">Essential only</button>
                 <button type="button" id="cookie-accept-all">Accept all</button>

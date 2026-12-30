@@ -54,6 +54,12 @@
 .tk-note h2 { font-size: 2rem; line-height: 1.1; font-weight: 780; }
 .tk-note h2 + p { margin: 10px auto 24px; max-width: 32em; color: var(--soft); }
 
+.tk-first form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; max-width: 520px; margin: 0 auto 26px; text-align: left; }
+.tk .tk-first .tk-field { flex: 1 1 260px; }
+.tk-ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.tk .tk-ideas button { padding: 9px 18px; border-radius: 99px; background: var(--empty); font-weight: 600; }
+.tk .tk-ideas button:hover { background: #dcdef0; }
+
 /* Today's big dots */
 .tk-dabs { display: grid; justify-content: center; row-gap: 26px; grid-template-columns: repeat(var(--n), minmax(0, 250px)); }
 .tk-dabs li { container-type: inline-size; position: relative; text-align: center; }
@@ -64,13 +70,20 @@
 .tk-dab::before { content: ''; grid-area: 1/1; width: 100%; height: 100%; border-radius: 50%; background: var(--c); transform: scale(0); transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); }
 @media (hover: hover) { .tk-dab:hover::before { transform: scale(.25); } }
 .tk-dab[aria-pressed=true]::before { transform: scale(1.04); }
-.tk-dab svg { grid-area: 1/1; z-index: 1; width: 46%; fill: none; stroke: var(--ink); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 32; stroke-dashoffset: 32; transition: stroke-dashoffset .25s .08s; }
-.tk-dab[aria-pressed=true] svg { stroke-dashoffset: 0; }
+.tk-dab svg { grid-area: 1/1; z-index: 1; width: 46%; fill: none; stroke: var(--ink); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 32; stroke-dashoffset: 0; }
+.tk-dab[aria-pressed=false] svg { stroke: #c9cae2; } /* a hint that this is something to tick */
+.tk-dab[aria-pressed=true] svg { animation: tk-tick .25s .08s backwards; }
 .tk-dabs h2 { font-size: 1.6rem; line-height: 1.1; font-weight: 750; margin: 18px 0 4px; padding: 0 8px; overflow-wrap: anywhere; }
 .tk-dabs p { color: var(--soft); padding: 0 8px; }
 .tk-many h2 { font-size: 1.3rem; }
 .tk-many .tk-dab { border-width: 11px; }
 .tk-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 34px; }
+
+.tk .tk-how { margin: -14px 12px 24px; text-align: center; font-size: 1.35rem; line-height: 1.25; font-weight: 750; }
+.tk-next-up { max-width: 34em; margin: 32px auto 0; padding: 22px 24px; border-radius: 22px; background: var(--page); text-align: center; }
+.tk .tk-next-up h2 { margin-bottom: 6px; font-size: 1.4rem; line-height: 1.2; font-weight: 780; }
+.tk .tk-next-up h3 { margin: 18px 0 8px; font-weight: 700; }
+.tk-next-up p { color: var(--soft); }
 
 /* Year view */
 .tk-year { padding-top: 72px; padding-bottom: 72px; }
@@ -132,6 +145,11 @@
 .tk-removed p { flex: 1 1 220px; overflow-wrap: anywhere; }
 .tk-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 28px; }
 
+.tk-check { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; }
+.tk-check input { width: 24px; height: 24px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+.tk-check label { padding: 6px 0; font-weight: 600; cursor: pointer; }
+.tk .tk-check .tk-hint { grid-column: 2; margin: 0; }
+
 /* Sign in */
 .tk .tk-head-small { padding: 28px 16px 30px; }
 .tk .tk-head-small h1 { font-size: clamp(2.1rem, 5.5vw, 3.6rem); }
@@ -175,12 +193,13 @@
 .tk-settings form { display: grid; gap: 18px; justify-items: start; }
 .tk-settings form .tk-field { width: 100%; max-width: 400px; }
 .tk-settings section p:not(.tk-error, .tk-good, .tk-hint) { max-width: 34em; margin-bottom: 18px; color: var(--soft); }
-.tk-settings .tk-row + h3 { margin-top: 34px; }
+.tk-settings .tk-row + h3, .tk .tk-settings .tk-gap { margin-top: 34px; }
 .tk-settings .tk-row + p { margin-top: 14px; }
 .tk .tk-settings label.tk-btn { cursor: pointer; }
-.tk-settings input:focus-visible + label { outline: 4px solid var(--ink); outline-offset: 4px; }
+.tk-settings input[type=file]:focus-visible + label { outline: 4px solid var(--ink); outline-offset: 4px; }
 .tk-dialog p + p, .tk-dialog p + .tk-field { margin-top: 14px; }
 
+@keyframes tk-tick { from { stroke-dashoffset: 32; } }
 @keyframes tk-link { from { transform: scaleX(0); } }
 
 @media (max-width: 900px) {
@@ -237,7 +256,8 @@
   .tk-top nav [aria-current] { text-decoration: underline; text-underline-offset: 4px; }
   .tk .tk-pick [aria-pressed=true], .tk .tk-periods [aria-pressed=true] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .tk-dab[aria-pressed=true]::before { forced-color-adjust: none; background: Highlight; }
-  .tk-dab svg { stroke: HighlightText; }
+  .tk-dab[aria-pressed=true] svg { stroke: HighlightText; }
+  .tk-dab[aria-pressed=false] svg { stroke: GrayText; }
   .tk-tools svg { stroke: currentColor; }
   .tk-day, .tk-swatch, .tk-palette button, .tk-pick button::before, .tk-bar, .tk-bar i, .tk-steps i { forced-color-adjust: none; }
   .tk .tk-day[aria-pressed=true], .tk .tk-day:focus-visible, .tk .tk-palette [aria-pressed=true] { outline: 3px solid CanvasText; outline-offset: 2px; }

@@ -1,6 +1,6 @@
 # Security Policy
 
-This describes ChainOfDots 2.1.0, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
+This describes ChainOfDots 2.2.0, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
 
 ## Reporting a Vulnerability
 
@@ -17,8 +17,8 @@ This is a personal project. I aim to reply within 7 days, and fixes are best eff
 
 | Version | Supported |
 | ------- | --------- |
-| 2.1.x   | Yes |
-| 2.0.x   | Please upgrade |
+| 2.2.x   | Yes |
+| 2.0.x, 2.1.x | Please upgrade |
 | 1.x     | No. Please upgrade: 2.0.0 fixes security problems in these versions |
 | Before 1.0 | No. Do not use |
 
@@ -34,6 +34,7 @@ See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md
 | Account email addresses | Plain text, needed for log in and email |
 | Dates, colors and habit order | Plain text |
 | Sign-up date, and the day the account was last used | Plain text |
+| Devices kept logged in | Hashed (SHA-256) |
 | Verification codes and reset tokens | Plain text, valid for 15 minutes and usable once |
 
 ### Habit name encryption
@@ -51,10 +52,16 @@ See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md
 
 ### Sessions
 - The session cookie is HttpOnly, SameSite=Strict, and Secure over HTTPS
-- Sessions end after 1 hour of inactivity, checked on every request
+- Sessions end after 1 hour of inactivity, checked on every request, unless the device is kept logged in
 - The session ID changes at log in and after a password change, and IDs the server didn't create are refused
 - Changing or resetting a password logs out every other device
 - Requests that change data or an account need a CSRF token
+
+### Keep me logged in
+- A box at log in and sign-up, ticked by default, that can also be changed in Settings. It lasts 30 days from the last visit
+- The browser gets a random 256-bit token in an HttpOnly, SameSite=Strict cookie, Secure over HTTPS. The database only holds its SHA-256 hash, so a leaked database can't be used to log in
+- Logging out forgets the device. Changing the password forgets every other device, and resetting it forgets all of them
+- The trade-off: anyone who can use an unlocked device can open the app. Changing the password, deleting the account and opening the admin page still need the password
 
 ### Email verification and password reset
 - New accounts must confirm their email with a 6-digit code
