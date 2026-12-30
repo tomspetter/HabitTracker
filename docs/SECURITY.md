@@ -1,6 +1,6 @@
 # Security Policy
 
-This describes ChainOfDots 2.0.0, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
+This describes ChainOfDots 2.0.1, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
 
 ## Reporting a Vulnerability
 
@@ -81,7 +81,8 @@ See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md
 
 - All database queries that include user input use prepared statements
 - Requests over 1 MB are refused
-- Saving and importing go through the same checks: up to 10 habits (the app itself stops at 6), names up to 500 bytes, up to 25,000 ticked days, and only real dates and valid colors
+- Saving and importing have the same limits: up to 10 habits (the app itself stops at 6), names up to 500 bytes, up to 25,000 ticked days, and only real dates and valid colors
+- Each save can only change habits that belong to the logged-in account
 - Habit names starting with `=`, `+`, `-` or `@` are escaped in CSV exports, so they can't run as spreadsheet formulas
 - The API only answers GET, POST and HEAD
 - Error details go to the server log, not to the browser

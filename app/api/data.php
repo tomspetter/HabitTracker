@@ -90,6 +90,7 @@ if ($action === 'load') {
         // Return data in the format expected by frontend
         echo json_encode([
             'success' => true,
+            'email' => $_SESSION['email'], // so a tab notices if another account logged in
             'data' => [
                 'habits' => $decryptedHabits,
                 'habitData' => (object)$habitData // Empty object if no data
@@ -106,153 +107,141 @@ if ($action === 'load') {
 }
 
 // ============================================================================
-// SAVE HABIT DATA
+// CHANGE HABIT DATA
+// The browser sends only what changed, never its whole copy, so a tab that is
+// behind can't undo what another device did. Sending a change twice is harmless.
 // ============================================================================
 
-if ($action === 'save') {
+/**
+ * Apply checked changes in order. $newIds links the browser's names for new habits
+ * to their real IDs. Returns [$newIds, whether something didn't fit any more].
+ */
+function applyChanges($pdo, $userId, $changes, $newIds) {
+    $stmt = $pdo->prepare("SELECT id FROM habits WHERE user_id = ? ORDER BY sort_order, id");
+    $stmt->execute([$userId]);
+    $own = array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)); // only ever touch these
+    $behind = false;
+    $ticks = [];
+
+    foreach ($changes as $change) {
+        $type = $change['type'];
+
+        if ($type === 'add') {
+            if (isset($newIds[$change['habit']])) {
+                continue; // sent before, but the answer never arrived
+            }
+            if (count($own) >= MAX_HABITS) {
+                $behind = true;
+                continue;
+            }
+            $pdo->prepare("
+                INSERT INTO habits (user_id, name_encrypted, color, sort_order)
+                SELECT ?, ?, ?, COALESCE(MAX(sort_order), -1) + 1 FROM habits WHERE user_id = ?
+            ")->execute([$userId, encryptHabitName($change['name'], $userId), $change['color'], $userId]);
+            $own[] = $newIds[$change['habit']] = (string)$pdo->lastInsertId();
+            continue;
+        }
+
+        if ($type === 'order') {
+            $wanted = array_map(function ($id) use ($newIds) {
+                return $newIds[$id] ?? (string)$id;
+            }, $change['habits']);
+            // Habits this browser doesn't know about go last
+            $own = array_values(array_unique(array_merge(array_intersect($wanted, $own), $own)));
+            $stmt = $pdo->prepare("UPDATE habits SET sort_order = ? WHERE id = ? AND user_id = ?");
+            foreach ($own as $index => $id) {
+                $stmt->execute([$index, $id, $userId]);
+            }
+            continue;
+        }
+
+        $id = $newIds[$change['habit']] ?? (string)$change['habit'];
+        if (!in_array($id, $own, true)) {
+            $behind = true; // deleted on another device
+            continue;
+        }
+
+        if ($type === 'tick') {
+            $ticks["$id $change[date]"] = [$id, $change['date'], $change['done']];
+        } elseif ($type === 'edit') {
+            if (isset($change['name'])) {
+                $pdo->prepare("UPDATE habits SET name_encrypted = ? WHERE id = ? AND user_id = ?")
+                    ->execute([encryptHabitName($change['name'], $userId), $id, $userId]);
+            }
+            if (isset($change['color'])) {
+                $pdo->prepare("UPDATE habits SET color = ? WHERE id = ? AND user_id = ?")
+                    ->execute([$change['color'], $id, $userId]);
+            }
+        } elseif ($type === 'delete') {
+            // Its ticked days go too, through ON DELETE CASCADE
+            $pdo->prepare("DELETE FROM habits WHERE id = ? AND user_id = ?")->execute([$id, $userId]);
+            $own = array_values(array_diff($own, [$id]));
+        }
+    }
+
+    // Look first, then write only real differences: that locks far fewer rows
+    $rows = [];
+    $find = $pdo->prepare("SELECT id FROM habit_entries WHERE habit_id = ? AND date = ? AND completed = TRUE");
+    foreach ($ticks as [$id, $date, $done]) {
+        if (!in_array($id, $own, true)) {
+            continue; // deleted later in this same list
+        }
+        $find->execute([$id, $date]);
+        $entry = $find->fetchColumn();
+        if ($done && !$entry) {
+            $rows[] = [$id, $date];
+        } elseif (!$done && $entry) {
+            $pdo->prepare("DELETE FROM habit_entries WHERE id = ?")->execute([$entry]);
+        }
+    }
+    if ($rows) {
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM habit_entries e JOIN habits h ON h.id = e.habit_id WHERE h.user_id = ?");
+        $stmt->execute([$userId]);
+        if ($stmt->fetchColumn() + count($rows) > MAX_ENTRIES) {
+            throw new LengthException('Too many habit entries (maximum ' . MAX_ENTRIES . ' allowed)');
+        }
+        insertEntries($pdo, $rows);
+    }
+
+    return [$newIds, $behind];
+}
+
+if ($action === 'change') {
     requireCsrf($input);
 
-    // Get data to save
-    $habits = $input['habits'] ?? [];
-    $habitData = $input['habitData'] ?? [];
-
-    if ($problem = habitDataProblem($habits, $habitData)) {
+    $changes = $input['changes'] ?? null;
+    if ($problem = changesProblem($changes)) {
         jsonError($problem, 400);
     }
 
+    // Finish even if the page closes, so a new habit's ID is always remembered
+    ignore_user_abort(true);
+
     try {
-        $pdo = getDBConnection();
-        $pdo->beginTransaction();
-
-        // Get existing habit IDs for this user
-        $stmt = $pdo->prepare("SELECT id FROM habits WHERE user_id = :user_id");
-        $stmt->execute([':user_id' => $userId]);
-        $existingHabitIds = array_column($stmt->fetchAll(), 'id');
-
-        // Process habits
-        $processedHabitIds = [];
-        $habitIdMap = []; // Map frontend IDs to database IDs
-
-        $insertStmt = $pdo->prepare("
-            INSERT INTO habits (user_id, name_encrypted, color, sort_order)
-            VALUES (:user_id, :name_encrypted, :color, :sort_order)
-        ");
-
-        $updateStmt = $pdo->prepare("
-            UPDATE habits
-            SET name_encrypted = :name_encrypted, color = :color, sort_order = :sort_order
-            WHERE id = :id AND user_id = :user_id
-        ");
-
-        foreach ($habits as $index => $habit) {
-            $habitId = $habit['id'] ?? null;
-            $habitName = $habit['name'] ?? '';
-            $color = $habit['color'] ?? 'blue';
-
-            // ENCRYPT THE HABIT NAME
-            try {
-                $encryptedName = encryptHabitName($habitName, $userId);
-            } catch (Exception $e) {
-                error_log("Encryption failed for user $userId: " . $e->getMessage());
-                $pdo->rollBack();
-                http_response_code(500);
-                echo json_encode(['success' => false, 'error' => 'Encryption error']);
-                exit;
-            }
-
-            // Check if this is an existing habit or new one
-            if ($habitId && in_array($habitId, $existingHabitIds)) {
-                // Update existing habit
-                $updateStmt->execute([
-                    ':name_encrypted' => $encryptedName,
-                    ':color' => $color,
-                    ':sort_order' => $index,
-                    ':id' => $habitId,
-                    ':user_id' => $userId
-                ]);
-
-                $processedHabitIds[] = $habitId;
-                $habitIdMap[$habitId] = $habitId; // Same ID
-
-            } else {
-                // Insert new habit
-                $insertStmt->execute([
-                    ':user_id' => $userId,
-                    ':name_encrypted' => $encryptedName,
-                    ':color' => $color,
-                    ':sort_order' => $index
-                ]);
-
-                $newId = $pdo->lastInsertId();
-                $processedHabitIds[] = $newId;
-
-                // Map old frontend ID to new database ID
-                if ($habitId) {
-                    $habitIdMap[$habitId] = $newId;
-                }
-            }
-        }
-
-        // Delete habits that were removed
-        $habitsToDelete = array_diff($existingHabitIds, $processedHabitIds);
-        if (!empty($habitsToDelete)) {
-            $placeholders = implode(',', array_fill(0, count($habitsToDelete), '?'));
-            $stmt = $pdo->prepare("
-                DELETE FROM habits
-                WHERE user_id = ? AND id IN ($placeholders)
-            ");
-            $stmt->execute(array_merge([$userId], $habitsToDelete));
-        }
-
-        // Process habit entries
-        // First, delete all existing entries for these habits to simplify logic
-        if (!empty($processedHabitIds)) {
-            $placeholders = implode(',', array_fill(0, count($processedHabitIds), '?'));
-            $stmt = $pdo->prepare("
-                DELETE FROM habit_entries
-                WHERE habit_id IN ($placeholders)
-            ");
-            $stmt->execute($processedHabitIds);
-        }
-
-        // Insert habit entries
-        $rows = [];
-        foreach ($habitData as $frontendHabitId => $dates) {
-            // Get the database habit ID
-            $dbHabitId = $habitIdMap[$frontendHabitId] ?? $frontendHabitId;
-
-            // Only process if this habit ID exists in our processed list
-            if (!in_array($dbHabitId, $processedHabitIds)) {
-                continue;
-            }
-
-            foreach ($dates as $date => $completed) {
-                // Only save completed entries (true values)
-                if ($completed) {
-                    $rows[] = [$dbHabitId, $date];
-                }
-            }
-        }
-        insertEntries($pdo, $rows);
-
-        $pdo->commit();
+        [$newIds, $behind] = changeHabits($userId, function ($pdo) use ($userId, $changes) {
+            return applyChanges($pdo, $userId, $changes, $_SESSION['new_habits'] ?? []);
+        });
+        $_SESSION['new_habits'] = array_slice($newIds, -50, null, true);
 
         echo json_encode([
             'success' => true,
-            'message' => 'Data saved successfully'
+            'newIds' => (object)$newIds,
+            'behind' => $behind
         ]);
-
+    } catch (LengthException $e) {
+        jsonError($e->getMessage(), 400);
     } catch (Exception $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-
         error_log('Error saving habit data: ' . $e->getMessage());
-        http_response_code(500);
-        echo json_encode(['success' => false, 'error' => 'Failed to save data']);
+        jsonError('Failed to save data', 500);
     }
 
     exit;
+}
+
+// Before 2.0.1 the app sent its whole copy here, which wiped changes from other
+// devices. Tabs still open from then have to be refreshed.
+if ($action === 'save') {
+    jsonError('ChainOfDots has been updated. Refresh this page to carry on.', 409);
 }
 
 // ============================================================================
@@ -423,57 +412,54 @@ if ($action === 'import') {
     }
 
     try {
-        $pdo = getDBConnection();
-        $pdo->beginTransaction();
+        changeHabits($userId, function ($pdo) use ($userId, $importedData) {
+            // Delete all existing data for this user
+            $pdo->prepare("DELETE FROM habits WHERE user_id = :user_id")
+                ->execute([':user_id' => $userId]);
 
-        // Delete all existing data for this user
-        $pdo->prepare("DELETE FROM habits WHERE user_id = :user_id")
-            ->execute([':user_id' => $userId]);
+            // Insert imported habits with encryption
+            $habitIdMap = [];
+            $insertStmt = $pdo->prepare("
+                INSERT INTO habits (user_id, name_encrypted, color, sort_order)
+                VALUES (:user_id, :name_encrypted, :color, :sort_order)
+            ");
 
-        // Insert imported habits with encryption
-        $habitIdMap = [];
-        $insertStmt = $pdo->prepare("
-            INSERT INTO habits (user_id, name_encrypted, color, sort_order)
-            VALUES (:user_id, :name_encrypted, :color, :sort_order)
-        ");
+            foreach ($importedData['habits'] as $index => $habit) {
+                $oldId = $habit['id'];
+                $habitName = $habit['name'];
+                $color = $habit['color'] ?? 'blue';
 
-        foreach ($importedData['habits'] as $index => $habit) {
-            $oldId = $habit['id'];
-            $habitName = $habit['name'];
-            $color = $habit['color'] ?? 'blue';
+                // Encrypt habit name
+                $encryptedName = encryptHabitName($habitName, $userId);
 
-            // Encrypt habit name
-            $encryptedName = encryptHabitName($habitName, $userId);
+                $insertStmt->execute([
+                    ':user_id' => $userId,
+                    ':name_encrypted' => $encryptedName,
+                    ':color' => $color,
+                    ':sort_order' => $index
+                ]);
 
-            $insertStmt->execute([
-                ':user_id' => $userId,
-                ':name_encrypted' => $encryptedName,
-                ':color' => $color,
-                ':sort_order' => $index
-            ]);
-
-            $newId = $pdo->lastInsertId();
-            $habitIdMap[$oldId] = $newId;
-        }
-
-        // Insert habit entries
-        $rows = [];
-        foreach ($importedData['habitData'] as $oldHabitId => $dates) {
-            $newHabitId = $habitIdMap[$oldHabitId] ?? null;
-
-            if (!$newHabitId) {
-                continue; // Skip if habit wasn't imported
+                $newId = $pdo->lastInsertId();
+                $habitIdMap[$oldId] = $newId;
             }
 
-            foreach ($dates as $date => $completed) {
-                if ($completed) {
-                    $rows[] = [$newHabitId, $date];
+            // Insert habit entries
+            $rows = [];
+            foreach ($importedData['habitData'] as $oldHabitId => $dates) {
+                $newHabitId = $habitIdMap[$oldHabitId] ?? null;
+
+                if (!$newHabitId) {
+                    continue; // Skip if habit wasn't imported
+                }
+
+                foreach ($dates as $date => $completed) {
+                    if ($completed) {
+                        $rows[] = [$newHabitId, $date];
+                    }
                 }
             }
-        }
-        insertEntries($pdo, $rows);
-
-        $pdo->commit();
+            insertEntries($pdo, $rows);
+        });
 
         echo json_encode([
             'success' => true,
@@ -481,10 +467,6 @@ if ($action === 'import') {
         ]);
 
     } catch (Exception $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-
         error_log('Error importing data: ' . $e->getMessage());
         http_response_code(500);
         echo json_encode(['success' => false, 'error' => 'Failed to import data']);

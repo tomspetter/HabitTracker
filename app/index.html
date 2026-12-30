@@ -86,7 +86,7 @@
 
         const Footer = () => (
             <footer className="tk-footer">
-                <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.0.0</span>
+                <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.0.1</span>
                 <span className="tk-links">
                     <a href={`${SITE}privacy.html`}>Privacy</a>
                     <a href={`${SITE}terms.html`}>Terms</a>
@@ -565,16 +565,41 @@
         };
 
         // ====================================================================
+        // CHANGES
+        // Everything someone does becomes a small change, such as "tick this habit on
+        // this day". Only changes are sent to the server, never the whole copy, so a
+        // tab that is behind can't undo what another device did.
+        // ====================================================================
+        const applyChanges = (start, changes) => changes.reduce(({ habits, habitData }, c) => {
+            if (c.type === 'add') return { habits: [...habits, { id: c.habit, name: c.name, color: c.color }], habitData };
+            if (c.type === 'order') {
+                const place = (h) => (c.habits.includes(h.id) ? c.habits.indexOf(h.id) : c.habits.length);
+                return { habits: [...habits].sort((a, b) => place(a) - place(b)), habitData };
+            }
+            if (!habits.some(h => h.id === c.habit)) return { habits, habitData }; // deleted elsewhere
+            if (c.type === 'edit') {
+                const { type, habit, ...values } = c;
+                return { habits: habits.map(h => (h.id === habit ? { ...h, ...values } : h)), habitData };
+            }
+            if (c.type === 'delete') {
+                const { [c.habit]: gone, ...rest } = habitData;
+                return { habits: habits.filter(h => h.id !== c.habit), habitData: rest };
+            }
+            return { habits, habitData: { ...habitData, [c.habit]: { ...habitData[c.habit], [c.date]: c.done } } }; // tick
+        }, start);
+
+        // ====================================================================
         // ADD / EDIT HABITS
         // Works on a draft: nothing changes until the person saves.
         // ====================================================================
         const HabitDialog = ({ mode, habits, habitData, onSave, onClose }) => {
             const dialogRef = useDialog();
             const adding = mode === 'add';
+            const before = React.useRef(habits).current; // the list may refresh while this is open
             const [draft, setDraft] = useState(() => {
                 if (!adding) return habits.map(h => ({ ...h }));
                 const free = HABIT_COLORS.find(c => !habits.some(h => h.color === c.value)) || HABIT_COLORS[0];
-                const id = Math.max(0, ...habits.map(h => Number(h.id) || 0)) + 1;
+                const id = `new-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`; // until the server gives it one
                 return [{ id, name: '', color: free.value }];
             });
             const [paletteFor, setPaletteFor] = useState(adding ? draft[0].id : null);
@@ -618,8 +643,23 @@
                     document.getElementById(`tk-name-${first.id}`).focus();
                     return;
                 }
-                const clean = kept.map(({ removed, ...h }) => ({ ...h, name: h.name.trim() }));
-                onSave(adding ? [...habits, ...clean] : clean, removed.map(h => h.id));
+                if (adding) {
+                    onSave(kept.map(h => ({ type: 'add', habit: h.id, name: h.name.trim(), color: h.color })));
+                    return;
+                }
+                // Only what was changed here, so edits from another device are left alone
+                const changes = removed.map(h => ({ type: 'delete', habit: h.id }));
+                kept.forEach(h => {
+                    const old = before.find(b => b.id === h.id);
+                    const values = {};
+                    if (h.name.trim() !== old.name) values.name = h.name.trim();
+                    if (h.color !== old.color) values.color = h.color;
+                    if (Object.keys(values).length > 0) changes.push({ type: 'edit', habit: h.id, ...values });
+                });
+                const order = kept.map(h => h.id);
+                const oldOrder = before.map(h => h.id).filter(id => order.includes(id));
+                if (order.join() !== oldOrder.join()) changes.push({ type: 'order', habits: order });
+                onSave(changes);
             };
 
             const tickedDays = (id) => Object.values(habitData[id] || {}).filter(Boolean).length;
@@ -902,7 +942,7 @@
                             habits={habits}
                             habitData={habitData}
                             onClose={() => setDialog(null)}
-                            onSave={(next, removedIds) => { onSaveHabits(next, removedIds); setDialog(null); }}
+                            onSave={(changes) => { onSaveHabits(changes); setDialog(null); }}
                         />
                     )}
                 </div>
@@ -1227,139 +1267,170 @@
                 checkAuth();
             }, []);
 
-            // Load data from server. If this fails, never fall back to blank habits:
-            // the next save would overwrite the real ones.
-            const loadData = async () => {
-                try {
-                    const response = await fetch('api/data.php?action=load');
-                    const result = await response.json();
-                    if (!response.ok || !result.success) {
-                        throw new Error(result.error || 'Failed to load data');
-                    }
+            // ----------------------------------------------------------------
+            // LOADING AND SAVING
+            // ----------------------------------------------------------------
+            const data = React.useRef({ habits: [], habitData: {} }); // what is on screen
+            const pending = React.useRef([]);                         // changes the server hasn't confirmed
+            const newIds = React.useRef({});                          // our names for new habits -> real IDs
+            const queue = React.useRef(Promise.resolve());
+            const saveTimer = React.useRef(null);
+            const latest = React.useRef({});
+            latest.current = { email, csrfToken, canSave: isLoggedIn && loadState === 'ready' };
 
-                    const loadedHabits = withColors(result.data.habits || []);
-                    const loadedData = result.data.habitData || {};
-                    savedBody.current = JSON.stringify({ habits: loadedHabits, habitData: loadedData });
-                    setHabits(loadedHabits);
-                    setHabitData(loadedData);
-                    setSaveProblem(null);
-                    setLoadState('ready');
-                } catch (err) {
-                    console.error('Failed to load data:', err);
-                    setLoadState('error');
-                }
+            const show = (next) => {
+                data.current = next;
+                setHabits(next.habits);
+                setHabitData(next.habitData);
             };
 
-            // ----------------------------------------------------------------
-            // SAVING
-            // ----------------------------------------------------------------
-            const savedBody = React.useRef(null);        // what the server last confirmed
-            const saveQueue = React.useRef(Promise.resolve());
-            const latest = React.useRef({});
-            latest.current = { habits, habitData, csrfToken, canSave: isLoggedIn && loadState === 'ready' };
+            // One request at a time, so an older answer can't land after a newer one.
+            const inTurn = (work) => {
+                queue.current = queue.current.then(work);
+                return queue.current;
+            };
 
-            const sendSave = async () => {
-                const { habits, habitData, csrfToken, canSave } = latest.current;
-                if (!canSave || habits.length === 0 || !csrfToken) return;
+            const change = (changes) => {
+                show(applyChanges(data.current, changes));
+                // Only the last tick for a day matters
+                const replaced = (p) => p.type === 'tick' && changes.some(c => c.type === 'tick' && c.habit === p.habit && c.date === p.date);
+                pending.current = [...pending.current.filter(p => !replaced(p)), ...changes];
+                clearTimeout(saveTimer.current);
+                saveTimer.current = setTimeout(saveNow, 500);
+            };
 
-                const snapshot = JSON.stringify({ habits, habitData });
-                if (snapshot === savedBody.current) return;
-
-                const body = JSON.stringify({ habits, habitData, csrf_token: csrfToken });
+            // Get the server's copy. If the first load fails, never fall back to blank
+            // habits. A quiet refresh that fails changes nothing.
+            const load = async (quiet) => {
                 try {
-                    const response = await fetch('api/data.php?action=save', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body,
-                        // Lets a save finish while the page closes. Browsers cap these at 64KB.
-                        keepalive: new Blob([body]).size < 60000,
-                    });
-                    if (response.status === 401 || response.status === 403) {
-                        setSaveProblem('session');
+                    const response = await fetch('api/data.php?action=load');
+                    if (quiet && response.status === 401) {
+                        endedElsewhere();
                         return;
                     }
                     const result = await response.json();
                     if (!response.ok || !result.success) {
-                        throw new Error(result.error || 'Failed to save data');
+                        throw new Error(result.error || 'Failed to load data');
                     }
-                    savedBody.current = snapshot;
-                    setSaveProblem(null);
+                    if (result.email !== latest.current.email) {
+                        if (latest.current.email) endedElsewhere(); // another account logged in
+                        return;
+                    }
+
+                    // Habits added on this page keep the ID they have on screen
+                    const ours = Object.fromEntries(Object.entries(newIds.current).map(([name, id]) => [id, name]));
+                    const stored = (result.data.habits || []).map(h => ({ ...h, id: ours[h.id] || h.id }));
+                    const habitData = Object.fromEntries(Object.entries(result.data.habitData || {}).map(([id, days]) => [ours[id] || id, days]));
+                    const habits = withColors(stored);
+
+                    // Keep anything ticked while this was loading
+                    show(applyChanges({ habits, habitData }, pending.current));
+                    if (!quiet) setSaveProblem(null);
+                    setLoadState('ready');
+
+                    // Store colors picked by withColors, or they'd move when habits do
+                    const recolored = habits.filter((h, i) => h.color !== stored[i].color);
+                    if (recolored.length > 0) change(recolored.map(h => ({ type: 'edit', habit: h.id, color: h.color })));
                 } catch (err) {
-                    console.error('Failed to save data:', err);
-                    setSaveProblem('retry');
+                    console.error('Failed to load data:', err);
+                    if (!quiet) setLoadState('error');
                 }
             };
 
-            // One save at a time, so an older one can't land after a newer one.
-            const saveNow = () => {
-                saveQueue.current = saveQueue.current.then(sendSave);
-                return saveQueue.current;
+            const loadData = () => inTurn(() => load(false));
+
+            const send = async () => {
+                let behind = false;
+                while (pending.current.length > 0) {
+                    const { csrfToken, canSave } = latest.current;
+                    if (!canSave || !csrfToken) return;
+
+                    const batch = pending.current.slice(0, 500);
+                    const real = (id) => newIds.current[id] || id;
+                    const changes = batch.map(c => (c.type === 'add' ? c
+                        : c.type === 'order' ? { ...c, habits: c.habits.map(real) }
+                        : { ...c, habit: real(c.habit) }));
+                    const body = JSON.stringify({ changes, csrf_token: csrfToken });
+                    try {
+                        const response = await fetch('api/data.php?action=change', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body,
+                            // Lets a save finish while the page closes. Browsers cap these at 64KB.
+                            keepalive: new Blob([body]).size < 60000,
+                        });
+                        if (response.status === 401 || response.status === 403) {
+                            setSaveProblem('session');
+                            return;
+                        }
+                        const result = await response.json();
+                        if (!response.ok || !result.success) {
+                            throw new Error(result.error || 'Failed to save data');
+                        }
+                        Object.assign(newIds.current, result.newIds);
+                        pending.current = pending.current.filter(c => !batch.includes(c));
+                        behind = behind || result.behind;
+                        setSaveProblem(null);
+                    } catch (err) {
+                        console.error('Failed to save data:', err);
+                        setSaveProblem('retry');
+                        return;
+                    }
+                }
+                if (behind) await load(true); // a habit was deleted on another device
             };
 
-            // Save shortly after each change...
-            useEffect(() => {
-                const timeoutId = setTimeout(saveNow, 500);
-                return () => clearTimeout(timeoutId);
-            }, [habits, habitData, isLoggedIn, csrfToken]);
+            const saveNow = () => inTurn(send);
 
-            // ...and right away if the page is hidden or closed.
-            useEffect(() => {
-                const onHide = () => {
-                    if (document.visibilityState === 'hidden') saveNow();
-                };
-                document.addEventListener('visibilitychange', onHide);
-                return () => document.removeEventListener('visibilitychange', onHide);
-            }, []);
+            // Logged out, or into another account, from another tab or after an hour away
+            const endedElsewhere = () => {
+                if (pending.current.length > 0) {
+                    setSaveProblem('session');
+                    return;
+                }
+                setNotice('You were logged out to keep your account safe. Log in to carry on.');
+                clearSession();
+            };
 
-            // Coming back after an hour away: ask for a new log in before anything is
-            // ticked, not after.
+            // Save right away if the page is hidden or closed. Coming back to it, or back
+            // online, send what's waiting and then fetch what other devices changed.
             useEffect(() => {
-                const onReturn = async () => {
-                    const { habits, habitData, canSave } = latest.current;
-                    if (document.visibilityState !== 'visible' || !canSave) return;
-                    if (JSON.stringify({ habits, habitData }) !== savedBody.current) return;
-                    try {
-                        const response = await fetch('api/auth.php?action=check');
-                        const data = await response.json();
-                        if (response.ok && data.loggedIn === false) {
-                            setNotice('You were logged out to keep your account safe. Log in to carry on.');
-                            clearSession();
-                        }
-                    } catch (err) {
-                        // Offline: the next save reports it
-                    }
+                let last = 0;
+                const refresh = () => {
+                    if (document.visibilityState !== 'visible' || !latest.current.canSave) return;
+                    if (Date.now() - last < 1000) return; // showing a tab fires two events
+                    last = Date.now();
+                    inTurn(async () => {
+                        await send();
+                        if (pending.current.length === 0 && latest.current.canSave) await load(true);
+                    });
                 };
-                document.addEventListener('visibilitychange', onReturn);
-                return () => document.removeEventListener('visibilitychange', onReturn);
+                const onVisibility = () => (document.visibilityState === 'hidden' ? saveNow() : refresh());
+                document.addEventListener('visibilitychange', onVisibility);
+                window.addEventListener('focus', refresh);
+                window.addEventListener('online', refresh);
+                return () => {
+                    document.removeEventListener('visibilitychange', onVisibility);
+                    window.removeEventListener('focus', refresh);
+                    window.removeEventListener('online', refresh);
+                };
             }, []);
 
             const toggleDay = (habitId, dateStr) => {
-                setHabitData(prev => {
-                    const days = prev[habitId] || {};
-                    return { ...prev, [habitId]: { ...days, [dateStr]: !days[dateStr] } };
-                });
-            };
-
-            const updateHabits = (nextHabits, removedIds) => {
-                setHabits(nextHabits);
-                if (removedIds.length > 0) {
-                    setHabitData(prev => {
-                        const next = { ...prev };
-                        removedIds.forEach(id => delete next[id]);
-                        return next;
-                    });
-                }
+                const done = !(data.current.habitData[habitId] || {})[dateStr];
+                change([{ type: 'tick', habit: habitId, date: dateStr, done }]);
             };
 
             const clearSession = () => {
                 setIsLoggedIn(false);
                 setEmail('');
                 setCsrfToken('');
-                setHabits([]);
-                setHabitData({});
+                show({ habits: [], habitData: {} });
+                pending.current = [];
+                newIds.current = {};
+                clearTimeout(saveTimer.current);
                 setLoadState('loading');
                 setSaveProblem(null);
-                savedBody.current = null;
                 window.scrollTo(0, 0);
             };
 
@@ -1424,7 +1495,7 @@
                         email={email}
                         csrfToken={csrfToken}
                         onSaveNow={saveNow}
-                        onReload={loadData}
+                        onReload={() => { pending.current = []; return loadData(); }} // the restored file replaces everything
                         onDeleted={() => { setNotice('Your account and all its data have been deleted.'); clearSession(); }}
                     />
                 );
@@ -1435,7 +1506,7 @@
                     {...shared}
                     saveProblem={saveProblem}
                     onToggle={toggleDay}
-                    onSaveHabits={updateHabits}
+                    onSaveHabits={change}
                     onRetrySave={saveNow}
                 />
             );

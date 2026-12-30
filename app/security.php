@@ -212,7 +212,65 @@ function requireEmailAllowance($email) {
 // HABIT DATA
 // ============================================================================
 
-/** Checks habits and ticked days from the browser. Returns an error, or null if fine. */
+function habitNameProblem($name) {
+    if (!is_string($name) || trim($name) === '') {
+        return 'Every habit needs a name';
+    }
+    return strlen($name) > 500 ? 'Habit name is too long (max 500 characters)' : null;
+}
+
+function habitColorProblem($color) {
+    return is_string($color) && preg_match('/^(#[0-9a-f]{3,8}|[a-z]{1,20})$/iD', $color) ? null : 'Invalid color value';
+}
+
+function dateProblem($date) {
+    return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', (string)$date, $d) && checkdate((int)$d[2], (int)$d[3], (int)$d[1])
+        ? null : 'Invalid date';
+}
+
+/** Checks a list of changes from the browser. Returns an error, or null if fine. */
+function changesProblem($changes) {
+    if (!is_array($changes) || !$changes || count($changes) > MAX_CHANGES) {
+        return 'Invalid data format';
+    }
+    $isId = function ($id) {
+        return (is_string($id) || is_int($id)) && preg_match('/^[a-z0-9-]{1,40}$/D', (string)$id);
+    };
+    foreach ($changes as $change) {
+        $type = is_array($change) ? ($change['type'] ?? null) : null;
+        $habit = $change['habit'] ?? null;
+        $problem = null;
+        if ($type === 'order') {
+            $ids = $change['habits'] ?? null;
+            if (!is_array($ids) || count($ids) > MAX_HABITS || count(array_filter($ids, $isId)) !== count($ids)) {
+                return 'Invalid data format';
+            }
+            continue;
+        }
+        if (!$isId($habit)) {
+            return 'Invalid data format';
+        }
+        if ($type === 'tick') {
+            $problem = !is_string($change['date'] ?? null) || !is_bool($change['done'] ?? null)
+                ? 'Invalid data format' : dateProblem($change['date']);
+        } elseif ($type === 'add') {
+            // Made up by the browser, and never mistaken for a real ID
+            $problem = strpos((string)$habit, 'new-') !== 0 ? 'Invalid data format'
+                : (habitNameProblem($change['name'] ?? null) ?: habitColorProblem($change['color'] ?? null));
+        } elseif ($type === 'edit') {
+            $problem = (isset($change['name']) ? habitNameProblem($change['name']) : null)
+                ?: (isset($change['color']) ? habitColorProblem($change['color']) : null);
+        } elseif ($type !== 'delete') {
+            $problem = 'Invalid data format';
+        }
+        if ($problem) {
+            return $problem;
+        }
+    }
+    return null;
+}
+
+/** Checks a whole set of habits and ticked days, as in a backup. Returns an error, or null if fine. */
 function habitDataProblem($habits, $habitData) {
     if (!is_array($habits) || !is_array($habitData)) {
         return 'Invalid data format';
@@ -224,16 +282,8 @@ function habitDataProblem($habits, $habitData) {
         if (!is_array($habit) || !isset($habit['id']) || !is_scalar($habit['id'])) {
             return 'Invalid data format';
         }
-        $name = $habit['name'] ?? null;
-        if (!is_string($name) || trim($name) === '') {
-            return 'Every habit needs a name';
-        }
-        if (strlen($name) > 500) {
-            return 'Habit name is too long (max 500 characters)';
-        }
-        $color = $habit['color'] ?? 'blue';
-        if (!is_string($color) || !preg_match('/^(#[0-9a-f]{3,8}|[a-z]{1,20})$/iD', $color)) {
-            return 'Invalid color value';
+        if ($problem = habitNameProblem($habit['name'] ?? null) ?: habitColorProblem($habit['color'] ?? 'blue')) {
+            return $problem;
         }
     }
     $total = 0;
@@ -243,8 +293,8 @@ function habitDataProblem($habits, $habitData) {
         }
         $total += count($days);
         foreach ($days as $date => $done) {
-            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', (string)$date, $d) || !checkdate((int)$d[2], (int)$d[3], (int)$d[1])) {
-                return 'Invalid date';
+            if ($problem = dateProblem($date)) {
+                return $problem;
             }
         }
     }
@@ -252,6 +302,32 @@ function habitDataProblem($habits, $habitData) {
         return 'Too many habit entries (maximum ' . MAX_ENTRIES . ' allowed)';
     }
     return null;
+}
+
+/**
+ * Run $work as one transaction, with this account's saves taking turns.
+ * If the database picks it to break a deadlock, it is undone and tried again.
+ */
+function changeHabits($userId, $work) {
+    $pdo = getDBConnection();
+    for ($try = 1; ; $try++) {
+        try {
+            $pdo->beginTransaction();
+            $pdo->prepare("SELECT id FROM users WHERE id = ? FOR UPDATE")->execute([$userId]);
+            $result = $work($pdo);
+            $pdo->commit();
+            return $result;
+        } catch (Exception $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $deadlock = $e instanceof PDOException && ($e->errorInfo[1] ?? 0) === 1213;
+            if (!$deadlock || $try === 5) {
+                throw $e;
+            }
+            usleep(random_int(10, 50) * 1000 * $try);
+        }
+    }
 }
 
 /** Insert ticked days. $rows is a list of [habit_id, date]. */

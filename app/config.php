@@ -5,7 +5,7 @@
  * Configuration file for the habit tracker with MySQL database support
  * and server-side encryption for habit names.
  *
- * @version 2.0.0
+ * @version 2.0.1
  *
  * ENCRYPTION SECURITY MODEL:
  * - Habit names are encrypted server-side using AES-256-CBC
@@ -26,7 +26,7 @@
 // APPLICATION VERSION
 // ============================================================================
 
-define('APP_VERSION', '2.0.0');
+define('APP_VERSION', '2.0.1');
 
 // Load local development settings if present (git-ignored)
 if (file_exists(__DIR__ . '/config.local.php')) {
@@ -201,6 +201,7 @@ define('LOGIN_LOCKOUT_TIME', 900); // 15 minutes in seconds
 
 define('MAX_HABITS', 10);     // the app itself stops at 6
 define('MAX_ENTRIES', 25000); // over ten years of six daily habits
+define('MAX_CHANGES', 500);   // in one save; the app sends the rest in the next one
 
 // Pin the bcrypt work factor so a PHP upgrade can't silently change it. PHP 8.4
 // raised the default from 10 to 12; keeping it fixed keeps every account's hash
