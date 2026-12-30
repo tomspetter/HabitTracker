@@ -1,6 +1,6 @@
 # ChainOfDots - Simple Habit Tracking
 
-**Version: 2.0.1**
+**Version: 2.1.0**
 
 A beautiful, minimalist habit tracker with a year-at-a-glance view. Track up to 6 daily habits with color-coded circular dots inspired by GitHub's contribution graph.
 
@@ -521,6 +521,7 @@ ChainOfDots/
 │   ├── index.html      # Habit tracker (React frontend)
 │   ├── tracker.css     # App styles
 │   ├── app-init.js     # Copy of the cookie consent banner
+│   ├── admin.php       # Account counts for whoever runs the app (set ADMIN_EMAIL)
 │   ├── config.php      # Configuration, encryption, and database functions
 │   ├── security.php    # Sessions, rate limits and input checks
 │   ├── schema.sql      # MySQL database schema

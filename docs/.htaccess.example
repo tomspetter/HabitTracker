@@ -10,6 +10,9 @@ SetEnv HABIT_ENCRYPTION_KEY "your_generated_key_here"
 # SetEnv DB_USER "chainofdots_usr"
 # SetEnv DB_PASS "your_password"
 
+# Optional: the account that can open /admin.php, which shows how many people use the app
+# SetEnv ADMIN_EMAIL "you@example.com"
+
 # ------------------------------------------------------------------------------
 # SECURITY RULES (RECOMMENDED)
 # ------------------------------------------------------------------------------

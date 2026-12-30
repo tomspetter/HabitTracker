@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash VARCHAR(255) NOT NULL,
     user_hash VARCHAR(32) NOT NULL UNIQUE,  -- MD5 hash used for session identification
     email_verified BOOLEAN DEFAULT FALSE,
+    last_active DATE NULL,                  -- the day the account was last used, no time
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_email (email),

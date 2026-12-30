@@ -5,7 +5,7 @@
  * Configuration file for the habit tracker with MySQL database support
  * and server-side encryption for habit names.
  *
- * @version 2.0.1
+ * @version 2.1.0
  *
  * ENCRYPTION SECURITY MODEL:
  * - Habit names are encrypted server-side using AES-256-CBC
@@ -26,7 +26,7 @@
 // APPLICATION VERSION
 // ============================================================================
 
-define('APP_VERSION', '2.0.1');
+define('APP_VERSION', '2.1.0');
 
 // Load local development settings if present (git-ignored)
 if (file_exists(__DIR__ . '/config.local.php')) {
@@ -209,6 +209,9 @@ define('MAX_CHANGES', 500);   // in one save; the app sends the rest in the next
 // the account exists (no timing-based account enumeration). Raise this only on
 // purpose: rehash-on-login then migrates existing accounts as they sign in.
 define('BCRYPT_COST', 10);
+
+// The account that can open admin.php. Empty means nobody can.
+define('ADMIN_EMAIL', trim((string)getenv('ADMIN_EMAIL')));
 
 require_once __DIR__ . '/security.php';
 

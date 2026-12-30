@@ -1,0 +1,20 @@
+/* Only for admin.php, on top of tracker.css. */
+body { margin: 0; }
+.tk .tk-glow { margin-bottom: 40px; }
+.tk .ad-panel { max-width: 760px; padding: 40px 44px 36px; }
+.ad-totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin: 0 0 36px; }
+.ad-totals div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.ad-totals dt { color: var(--soft); line-height: 1.3; }
+.ad-totals dd { margin: 0 0 4px; font-size: 2.6rem; line-height: 1; font-weight: 800; }
+.ad-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ad-table th { padding: 0 12px 10px 0; text-align: left; color: var(--soft); font-weight: 430; }
+.ad-table td { padding: 12px 12px 12px 0; border-top: 1.5px solid var(--line); }
+.ad-status { display: inline-flex; align-items: center; gap: 9px; }
+.ad-status::before { content: ''; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px #8a89b5; }
+.ad-active::before { background: #25c274; box-shadow: none; }
+.ad-quiet::before { background: #ffd12e; box-shadow: none; }
+.tk .ad-note { margin-top: 24px; color: var(--soft); }
+@media (max-width: 620px) {
+  .tk .ad-panel { padding: 26px 18px 24px; }
+  .ad-totals { grid-template-columns: 1fr 1fr; }
+}

@@ -1,6 +1,6 @@
 # Security Policy
 
-This describes ChainOfDots 2.0.1, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
+This describes ChainOfDots 2.1.0, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
 
 ## Reporting a Vulnerability
 
@@ -17,7 +17,8 @@ This is a personal project. I aim to reply within 7 days, and fixes are best eff
 
 | Version | Supported |
 | ------- | --------- |
-| 2.0.x   | Yes |
+| 2.1.x   | Yes |
+| 2.0.x   | Please upgrade |
 | 1.x     | No. Please upgrade: 2.0.0 fixes security problems in these versions |
 | Before 1.0 | No. Do not use |
 
@@ -32,6 +33,7 @@ See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md
 | Emails and IP addresses used for rate limits | Hashed (HMAC-SHA256) |
 | Account email addresses | Plain text, needed for log in and email |
 | Dates, colors and habit order | Plain text |
+| Sign-up date, and the day the account was last used | Plain text |
 | Verification codes and reset tokens | Plain text, valid for 15 minutes and usable once |
 
 ### Habit name encryption
@@ -59,6 +61,11 @@ See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md
 - Resetting a password takes an emailed code, then a one-time token to set the new password
 - Codes and tokens expire after 15 minutes and work once
 - Reset emails only go to the address on the account, not the one that was typed
+
+### The admin page
+- `admin.php` only opens for the account named in `ADMIN_EMAIL`, which is set on the server. For everyone else it answers "Page not found"
+- It asks for the password every time, with the same limit on tries as changing a password
+- It shows counts, sign-up dates and last-used dates. It never fetches emails or habit names, and can't change anything
 
 ### Hiding who has an account
 - Sign-up and password reset give the same answer whether or not an account exists

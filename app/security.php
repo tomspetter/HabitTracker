@@ -92,6 +92,22 @@ function passwordFingerprint($passwordHash) {
     return hash('sha256', $passwordHash);
 }
 
+/** Remember the day an account was used: once a day, and only the date. */
+function recordUse() {
+    $today = date('Y-m-d');
+    if (($_SESSION['use_recorded'] ?? '') === $today) {
+        return;
+    }
+    try {
+        // updated_at is about the account's details, so leave it as it is
+        getDBConnection()->prepare("UPDATE users SET last_active = CURDATE(), updated_at = updated_at WHERE id = :id")
+            ->execute([':id' => $_SESSION['user_id']]);
+        $_SESSION['use_recorded'] = $today;
+    } catch (PDOException $e) {
+        error_log('Recording last use failed: ' . $e->getMessage()); // never a reason to stop someone
+    }
+}
+
 /** Start a logged-in session with a new session ID and CSRF token. */
 function startUserSession($user) {
     session_regenerate_id(true);
@@ -102,6 +118,7 @@ function startUserSession($user) {
         'password_check' => passwordFingerprint($user['password_hash']),
         'last_activity' => time(),
     ];
+    recordUse();
     return csrfToken();
 }
 
@@ -137,6 +154,7 @@ function isLoggedIn() {
     }
 
     $_SESSION['last_activity'] = time();
+    recordUse();
     return true;
 }
 
