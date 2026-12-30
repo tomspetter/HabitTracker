@@ -98,16 +98,17 @@ The website and the app are served from separate addresses, and don't send exact
 | `X-Content-Type-Options: nosniff` | Yes | Yes | Yes |
 | `Referrer-Policy: strict-origin-when-cross-origin` | Yes | Yes | Yes |
 | `Permissions-Policy` | Yes | Yes | Yes |
-| `Content-Security-Policy` | Yes | No | Yes |
+| `Content-Security-Policy` | Yes | Yes, in the page | Yes |
 | `X-XSS-Protection: 0` | Yes | No | Yes |
 
+- The app sets its Content-Security-Policy with a `<meta>` tag in `app/index.html`, so it works on any server. It only allows scripts from the app itself, the CDN paths it uses, and Umami. Header scanners don't see it and may report it as missing
 - `X-XSS-Protection` is `0` on purpose: the old browser filter is deprecated and can cause problems of its own
 - HTTP requests are redirected to HTTPS
 - Directory listings are off, and dotfiles, configuration, `.sql`, `.log` and `.md` files are blocked
 
 ## Known Limitations
 
-- The app page has no Content-Security-Policy. The website's policy allows inline scripts, which makes it weaker against script injection
+- The Content-Security-Policy on the website and the app page allows inline scripts, which makes it weaker against script injection. The app needs this because its code is compiled in the browser
 - There is no two-factor authentication
 - There is no list of active sessions or log in history. Changing the password logs out other devices
 - Encrypted habit names have no separate integrity check, because AES-CBC doesn't include one
