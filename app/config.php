@@ -5,7 +5,7 @@
  * Configuration file for the habit tracker with MySQL database support
  * and server-side encryption for habit names.
  *
- * @version 2.3.1
+ * @version 2.4.0
  *
  * ENCRYPTION SECURITY MODEL:
  * - Habit names are encrypted server-side using AES-256-CBC
@@ -26,7 +26,7 @@
 // APPLICATION VERSION
 // ============================================================================
 
-define('APP_VERSION', '2.3.1');
+define('APP_VERSION', '2.4.0');
 
 // Load local development settings if present (git-ignored)
 if (file_exists(__DIR__ . '/config.local.php')) {

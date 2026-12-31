@@ -200,15 +200,7 @@ if ($action === 'delete_account') {
         $stmt = $pdo->prepare("DELETE FROM users WHERE id = :id");
         $stmt->execute([':id' => $userId]);
 
-        // Also clean up any pending registrations or verification codes for this email
-        $pdo->prepare("DELETE FROM pending_registrations WHERE email = :email")
-            ->execute([':email' => $email]);
-
-        $pdo->prepare("DELETE FROM verification_codes WHERE email = :email")
-            ->execute([':email' => $email]);
-
-        clearTries('login', $email);
-        clearTries('password', (string)$userId);
+        clearAccountTraces($userId, $email);
 
         forgetLogin();
         endSession();

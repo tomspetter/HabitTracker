@@ -337,6 +337,15 @@ function clearTries($name, $who) {
         ->execute([':key' => rateKey($name, $who)]);
 }
 
+/** What a deleted account leaves behind. Everything else goes with its row in users. */
+function clearAccountTraces($userId, $email) {
+    $pdo = getDBConnection();
+    $pdo->prepare("DELETE FROM pending_registrations WHERE email = ?")->execute([$email]);
+    $pdo->prepare("DELETE FROM verification_codes WHERE email = ?")->execute([$email]);
+    clearTries('login', $email);
+    clearTries('password', (string)$userId);
+}
+
 /** Limits on emails we send: per address, and per connection. */
 function requireEmailAllowance($email) {
     $allowed = allowTry('mail-ip', $_SERVER['REMOTE_ADDR'] ?? '', 20, 900)

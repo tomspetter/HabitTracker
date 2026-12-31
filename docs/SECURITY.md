@@ -1,6 +1,6 @@
 # Security Policy
 
-This describes ChainOfDots 2.3.1, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
+This describes ChainOfDots 2.4.0, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
 
 ## Reporting a Vulnerability
 
@@ -36,6 +36,7 @@ See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md
 | Sign-up date, and the day the account was last used | Plain text |
 | Devices kept logged in | Hashed (SHA-256) |
 | Reminder hour and time zone, for people who turned reminders on | Plain text |
+| When an unused account was warned, and the day it will be deleted | Plain text |
 | Verification codes and reset tokens | Plain text, valid for 15 minutes and usable once |
 
 ### Habit name encryption
@@ -69,6 +70,11 @@ See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md
 - The link that turns them off works without logging in. Its random 128-bit token can't do anything else, and opening it changes nothing until the button is pressed, because mail scanners open links too
 - `send-reminders.php` only runs from the command line. It sends at most 200 emails a day, so sign-up and password codes still get through
 - Pressing "Unsubscribe" in a mail app makes Brevo block every email from the app. The job turns that person's reminders off, then lifts the block so they can still reset their password
+
+### Unused accounts
+- An account not used for 12 months is deleted after two emails, 30 and 7 days before. Logging in cancels it
+- An account is only deleted if both emails were sent, the last at least 7 days ago, and nobody has logged in since the first. This is checked again in the same step that deletes it
+- `unused-accounts.php` only runs from the command line, and only once `DELETE_UNUSED_ACCOUNTS` is turned on. It never deletes the account in `ADMIN_EMAIL`, and handles at most 50 emails and 50 deletions a day
 
 ### Email verification and password reset
 - New accounts must confirm their email with a 6-digit code

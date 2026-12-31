@@ -22,6 +22,11 @@ define('APP_URL', 'https://yourdomain.com'); // Change to your production URL
 define('APP_LINK', 'https://app.yourdomain.com'); // Where the app itself opens, for reminder emails
 define('APP_NAME', 'ChainOfDots');
 
+// Deleting accounts nobody has used for 12 months, after two warning emails. Say so in
+// your own privacy policy before turning it on. See unused-accounts.php
+define('DELETE_UNUSED_ACCOUNTS', false);
+define('LETTERS_FROM', ''); // Name at the end of those emails. Empty means APP_NAME
+
 // Email Templates
 define('EMAIL_VERIFICATION_SUBJECT', 'Verify your ChainOfDots email address');
 define('EMAIL_PASSWORD_RESET_SUBJECT', 'Reset your ChainOfDots password');

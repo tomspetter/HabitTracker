@@ -288,6 +288,67 @@ function sendReminderEmail($email, $stopToken) {
     return sendEmail($email, '', 'Time to add today’s dot', $htmlContent, $textContent);
 }
 
+/**
+ * Warns someone that their unused account will be deleted.
+ *
+ * @param string $email User's email address
+ * @param string $deleteOn The date, as YYYY-MM-DD
+ * @param bool $last True for the second letter, 7 days before
+ * @return array Response from sendEmail()
+ */
+function sendUnusedAccountEmail($email, $deleteOn, $last) {
+    $app = rtrim(defined('APP_LINK') ? APP_LINK : APP_URL, '/') . '/';
+    $date = date('F j, Y', strtotime($deleteOn));
+    $from = defined('LETTERS_FROM') && LETTERS_FROM !== '' ? LETTERS_FROM : APP_NAME;
+    $button = 'Keep my account';
+
+    if ($last) {
+        $subject = 'Last reminder: your ' . APP_NAME . " account will be deleted on $date";
+        $lines = [
+            'Hello,',
+            'Your ' . APP_NAME . " account and habits will be deleted in 7 days, on **$date**, because you haven’t used it for over a year. This can’t be undone.",
+            'To keep everything, log in before then.',
+            $button,
+            'If you’re finished with it, you don’t need to do anything. This is the last email you’ll get from me.',
+            $from,
+        ];
+    } else {
+        $subject = 'Your ' . APP_NAME . " account will be deleted on $date";
+        $lines = [
+            'Hello,',
+            'You haven’t used ' . APP_NAME . " for 12 months. I don’t keep people’s data longer than they need it, so your account and habits will be deleted on **$date**.",
+            '**Want to keep it?** Log in before then. That’s all you need to do.',
+            $button,
+            'Forgotten your password? Choose “Forgot your password?” on the log in screen.',
+            '**Finished with it?** You don’t need to do anything. If you’d like a copy of your habits, log in before that date and choose “Download a copy” in Settings. Logging in also keeps your account, so delete it there afterwards if you don’t want it.',
+            'Thanks for giving ' . APP_NAME . ' a try.',
+            $from,
+        ];
+    }
+
+    $html = '';
+    $text = '';
+    foreach ($lines as $line) {
+        if ($line === $button) {
+            $html .= '<p style="margin: 0 0 20px;"><a href="' . htmlspecialchars($app) . '" style="display: inline-block; padding: 14px 28px; border-radius: 14px; background: #1d1a4b; color: #ffffff; font-weight: bold; text-decoration: none;">' . $button . '</a></p>';
+            $text .= "$button: $app\n\n";
+        } else {
+            $html .= '<p style="margin: 0 0 20px;">' . preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', htmlspecialchars($line)) . '</p>';
+            $text .= str_replace('**', '', $line) . "\n\n";
+        }
+    }
+    $htmlContent = '<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin: 0; padding: 24px 12px; background: #fafaff; font-family: Arial, sans-serif; font-size: 16px; line-height: 1.6; color: #1d1a4b;">
+    <div style="max-width: 520px; margin: 0 auto; padding: 32px 24px 12px; background: #ffffff; border-radius: 20px;">' . $html . '</div>
+    <p style="margin: 20px auto 0; font-size: 13px; text-align: center;"><a href="https://chainofdots.com/privacy.html" style="color: #56538a;">Privacy Policy</a></p>
+</body>
+</html>';
+
+    return sendEmail($email, '', $subject, $htmlContent, $text . "---\nPrivacy Policy: https://chainofdots.com/privacy.html");
+}
+
 /** Tells whoever runs the app that reminders are getting close to the daily limit. */
 function sendReminderAlert($email, $sent) {
     $lines = [

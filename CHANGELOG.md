@@ -5,6 +5,15 @@ All notable changes to ChainOfDots will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-30
+
+### Added
+- Accounts not used for 12 months can be deleted, after one email 30 days before and another 7 days before. Logging in cancels it. Off until turned on, and `php app/unused-accounts.php --report` shows what it would do
+
+### Upgrading
+- Run `app/migrations/2026-12-30-unused-accounts.sql` before uploading
+- To turn it on, set `DELETE_UNUSED_ACCOUNTS` and `LETTERS_FROM` in `email_config.php`, and run `app/unused-accounts.php` once a day with cron
+
 ## [2.3.1] - 2026-12-30
 
 ### Added

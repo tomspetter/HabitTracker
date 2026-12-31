@@ -126,6 +126,15 @@ CREATE TABLE IF NOT EXISTS reminders (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Accounts warned that they will be deleted for not being used
+CREATE TABLE IF NOT EXISTS unused_warnings (
+    user_id INT NOT NULL PRIMARY KEY,
+    warned_on DATE NOT NULL,      -- first letter, 30 days before
+    last_warned_on DATE NULL,     -- second letter, 7 days before
+    delete_on DATE NOT NULL,      -- the date in the letters
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Clean up expired records (optional - can be run periodically via cron)
 -- DELETE FROM pending_registrations WHERE expires_at < NOW();
 -- DELETE FROM verification_codes WHERE expires_at < NOW();

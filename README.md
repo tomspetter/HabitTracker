@@ -1,6 +1,6 @@
 # ChainOfDots - Simple Habit Tracking
 
-**Version: 2.3.1**
+**Version: 2.4.0**
 
 A beautiful, minimalist habit tracker with a year-at-a-glance view. Track up to 6 daily habits with color-coded circular dots inspired by GitHub's contribution graph.
 
@@ -170,7 +170,12 @@ No installation needed to try it out!
     ```
     0,15,30,45 * * * * php /path/to/app/send-reminders.php
     ```
-14. Start tracking your habits!
+14. **Optional: delete unused accounts.** After 12 months unused, people get two warning emails, then their account is deleted. Say so in your privacy policy, set `DELETE_UNUSED_ACCOUNTS` to `true` in `email_config.php`, then add this to cron:
+    ```
+    20 10 * * * php /path/to/app/unused-accounts.php
+    ```
+    Add `--report` to see what it would do without emailing or deleting anything.
+15. Start tracking your habits!
 
 ### Email DNS Setup (for production)
 
@@ -530,6 +535,8 @@ ChainOfDots/
 │   ├── manifest.webmanifest  # Name and icons for the home screen
 │   ├── reminders.php   # The "turn off reminders" link in reminder emails
 │   ├── send-reminders.php  # Sends the reminders, run by cron
+│   ├── unused-accounts.php # Warns about unused accounts, then deletes them, run by cron
+│   ├── cron.php        # Settings the cron jobs share
 │   ├── admin.php       # Account counts for whoever runs the app (set ADMIN_EMAIL)
 │   ├── config.php      # Configuration, encryption, and database functions
 │   ├── security.php    # Sessions, rate limits and input checks

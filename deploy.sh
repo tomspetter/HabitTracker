@@ -34,6 +34,7 @@ SITE_FILES=(
 APP_FILES=(
     index.html app-init.js install.js tracker.css manifest.webmanifest
     admin.php admin.css reminders.php send-reminders.php
+    cron.php unused-accounts.php
     config.php security.php email_service.php verification_helpers.php
     api/.htaccess api/account.php api/auth.php api/data.php
     apple-touch-icon.png favicon.ico favicon.svg
