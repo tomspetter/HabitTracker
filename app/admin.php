@@ -42,12 +42,20 @@ function accountDates() {
     ")->fetchAll();
 }
 
+/** How many people have reminders on, and how many reminders went out in the last day. */
+function reminderCounts() {
+    return getDBConnection()->query("
+        SELECT COUNT(*) AS people, COALESCE(SUM(sent_at > DATE_SUB(NOW(), INTERVAL 1 DAY)), 0) AS sent FROM reminders
+    ")->fetch();
+}
+
 function niceDate($date) {
     return date('M j, Y', strtotime($date));
 }
 
 $error = '';
 $accounts = null;
+$reminders = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // The same limit as changing a password, so this isn't a second place to guess it
@@ -61,6 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (password_verify(textInput($_POST, 'password'), (string)$stmt->fetchColumn())) {
             clearTries('password', (string)$_SESSION['user_id']);
             $accounts = accountDates();
+            $reminders = reminderCounts();
         } else {
             $error = 'That password isn’t right.';
         }
@@ -79,7 +88,7 @@ $count = function ($test) use (&$accounts) {
     <title>Accounts - ChainOfDots</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="tracker.css?v=2.3.0">
-    <link rel="stylesheet" href="admin.css?v=2.2.0">
+    <link rel="stylesheet" href="admin.css?v=2.3.1">
 </head>
 <body class="tk">
     <header class="tk-top">
@@ -111,6 +120,8 @@ $count = function ($test) use (&$accounts) {
                 <div><dt>Used in the last 30 days</dt><dd><?= $count(function ($a) { return $a['days_ago'] < ACTIVE_DAYS; }) ?></dd></div>
                 <div><dt>Joined in the last 30 days</dt><dd><?= $count(function ($a) { return $a['age'] < 30; }) ?></dd></div>
                 <div><dt>Not used for a year</dt><dd><?= $count(function ($a) { return $a['days_ago'] >= UNUSED_DAYS; }) ?></dd></div>
+                <div><dt>Have reminders on</dt><dd><?= number_format($reminders['people']) ?></dd></div>
+                <div><dt>Reminders sent in the last 24 hours, of <?= MAX_REMINDERS_A_DAY ?> allowed</dt><dd><?= number_format($reminders['sent']) ?></dd></div>
             </dl>
             <table class="ad-table">
                 <caption class="tk-hidden">Every account, most recently used first</caption>

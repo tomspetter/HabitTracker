@@ -5,6 +5,12 @@ All notable changes to ChainOfDots will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.1] - 2026-12-30
+
+### Added
+- The accounts page shows how many people have reminders on, and how many went out in the last 24 hours
+- When 100 reminders go out in a day, `ADMIN_EMAIL` gets an email about it, at most once every 30 days
+
 ## [2.3.0] - 2026-12-30
 
 ### Added

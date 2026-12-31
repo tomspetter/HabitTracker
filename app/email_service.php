@@ -288,6 +288,18 @@ function sendReminderEmail($email, $stopToken) {
     return sendEmail($email, '', 'Time to add today’s dot', $htmlContent, $textContent);
 }
 
+/** Tells whoever runs the app that reminders are getting close to the daily limit. */
+function sendReminderAlert($email, $sent) {
+    $lines = [
+        "$sent reminders went out in the last 24 hours. The limit is " . MAX_REMINDERS_A_DAY . " a day.",
+        "After that, extra reminders are skipped for the day. Codes for sign-up and passwords still go out.",
+        "It may be time to move reminders to a bigger email plan or another service. You'll get this at most once every 30 days.",
+    ];
+    $html = '<!DOCTYPE html><html lang="en"><body style="font-family: Arial, sans-serif; line-height: 1.6; color: #1d1a4b;"><p>'
+        . implode('</p><p>', array_map('htmlspecialchars', $lines)) . '</p></body></html>';
+    return sendEmail($email, '', APP_NAME . " sent $sent reminders in a day", $html, implode("\n\n", $lines));
+}
+
 /** Any other call to Brevo's email API. Returns [HTTP status, decoded answer]. */
 function brevoRequest($method, $path) {
     $ch = curl_init(preg_replace('#/email$#', '', BREVO_API_URL) . $path);

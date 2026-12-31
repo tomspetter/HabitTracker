@@ -44,7 +44,7 @@ if ($token === '') {
     <title><?= $title ?> - ChainOfDots</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="tracker.css?v=2.3.0">
-    <link rel="stylesheet" href="admin.css?v=2.2.0">
+    <link rel="stylesheet" href="admin.css?v=2.3.1">
 </head>
 <body class="tk">
     <header class="tk-top">

@@ -13,9 +13,9 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-// Cron doesn't get the settings Apache reads from .htaccess, so read the database ones here
+// Cron doesn't get the settings Apache reads from .htaccess, so read the ones needed here
 if (getenv('DB_HOST') === false && is_readable(__DIR__ . '/.htaccess')) {
-    preg_match_all('/^\s*SetEnv\s+(DB_\w+)\s+(?:"([^"\r\n]*)"|(\S+))/m', file_get_contents(__DIR__ . '/.htaccess'), $found, PREG_SET_ORDER);
+    preg_match_all('/^\s*SetEnv\s+(DB_\w+|ADMIN_EMAIL)\s+(?:"([^"\r\n]*)"|(\S+))/m', file_get_contents(__DIR__ . '/.htaccess'), $found, PREG_SET_ORDER);
     foreach ($found as $setting) {
         putenv($setting[1] . '=' . ($setting[3] ?? $setting[2]));
     }
@@ -60,7 +60,18 @@ foreach ($status === 200 ? ($answer['contacts'] ?? []) : [] as $contact) {
     }
 }
 
-$left = MAX_REMINDERS_A_DAY - (int)$pdo->query("SELECT COUNT(*) FROM reminders WHERE sent_at > DATE_SUB(NOW(), INTERVAL 1 DAY)")->fetchColumn();
+$sent = (int)$pdo->query("SELECT COUNT(*) FROM reminders WHERE sent_at > DATE_SUB(NOW(), INTERVAL 1 DAY)")->fetchColumn();
+$left = MAX_REMINDERS_A_DAY - $sent;
+
+// Warn whoever runs the app well before the limit, at most once every 30 days
+if ($sent >= REMINDER_ALERT_AT && ADMIN_EMAIL !== '' && allowTry('reminder-alert', ADMIN_EMAIL, 1, 30 * 86400)) {
+    $result = sendReminderAlert(ADMIN_EMAIL, $sent);
+    if (!$result['success']) {
+        clearTries('reminder-alert', ADMIN_EMAIL); // try again on the next run
+        problem($result['error']);
+    }
+}
+
 $failures = 0;
 
 $claim = $pdo->prepare("UPDATE reminders SET last_day = :day WHERE user_id = :id AND hour = :hour AND timezone = :zone AND (last_day IS NULL OR last_day < :before)");

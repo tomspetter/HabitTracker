@@ -2,7 +2,7 @@
 body { margin: 0; }
 .tk .tk-glow { margin-bottom: 40px; }
 .tk .ad-panel { max-width: 760px; padding: 40px 44px 36px; }
-.ad-totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin: 0 0 36px; }
+.ad-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 20px; margin: 0 0 36px; }
 .ad-totals div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .ad-totals dt { color: var(--soft); line-height: 1.3; }
 .ad-totals dd { margin: 0 0 4px; font-size: 2.6rem; line-height: 1; font-weight: 800; }
