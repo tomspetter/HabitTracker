@@ -1,6 +1,6 @@
 # Security Policy
 
-This describes ChainOfDots 2.4.0, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
+This describes ChainOfDots 2.5.0, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
 
 ## Reporting a Vulnerability
 
@@ -113,7 +113,7 @@ See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md
 - Habit names starting with `=`, `+`, `-` or `@` are escaped in CSV exports, so they can't run as spreadsheet formulas
 - The API only answers GET, POST and HEAD
 - Error details go to the server log, not to the browser
-- React, Babel and PapaParse load from CDNs at exact versions, with integrity hashes
+- React and PapaParse are fixed versions served by the app itself. Babel, which translates the app's code before upload, is a fixed version checked against its hash
 
 ## Security Headers
 
@@ -129,14 +129,14 @@ The website and the app are served from separate addresses, and don't send exact
 | `Content-Security-Policy` | Yes | Yes, in the page | Yes |
 | `X-XSS-Protection: 0` | Yes | No | Yes |
 
-- The app sets its Content-Security-Policy with a `<meta>` tag in `app/index.html`, so it works on any server. It only allows scripts from the app itself, the CDN paths it uses, and Umami. Header scanners don't see it and may report it as missing
+- The app sets its Content-Security-Policy with a `<meta>` tag in `app/index.html`, so it works on any server. It only allows script files from the app itself and Umami, and no inline scripts. Header scanners don't see it and may report it as missing
 - `X-XSS-Protection` is `0` on purpose: the old browser filter is deprecated and can cause problems of its own
 - HTTP requests are redirected to HTTPS
 - Directory listings are off, and dotfiles, configuration, `.sql`, `.log` and `.md` files are blocked
 
 ## Known Limitations
 
-- The Content-Security-Policy on the website and the app page allows inline scripts, which makes it weaker against script injection. The app needs this because its code is compiled in the browser
+- The Content-Security-Policy on the website allows inline scripts, which makes it weaker against script injection. The app page doesn't
 - There is no two-factor authentication
 - There is no list of active sessions or log in history. Changing the password logs out other devices
 - Encrypted habit names have no separate integrity check, because AES-CBC doesn't include one

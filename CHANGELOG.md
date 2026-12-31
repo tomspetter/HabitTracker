@@ -5,6 +5,18 @@ All notable changes to ChainOfDots will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-12-30
+
+### Changed
+- The app opens much faster: about 1.2 seconds instead of 5.6 the first time on a simulated slow phone. Its code is now translated before upload instead of in the browser on every visit
+- React and PapaParse are served by the app itself, so opening it no longer contacts unpkg.com or cdnjs.cloudflare.com
+
+### Security
+- The app page no longer allows inline scripts, or scripts from any other site except Umami
+
+### Upgrading
+- The app's code moved from `app/index.html` to `app/src/app.jsx`. If you change it, run `node build.mjs`
+
 ## [2.4.0] - 2026-12-30
 
 ### Added

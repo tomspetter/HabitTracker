@@ -1,6 +1,6 @@
 # ChainOfDots - Simple Habit Tracking
 
-**Version: 2.4.0**
+**Version: 2.5.0**
 
 A beautiful, minimalist habit tracker with a year-at-a-glance view. Track up to 6 daily habits with color-coded circular dots inspired by GitHub's contribution graph.
 
@@ -502,7 +502,8 @@ See [docs/SECURITY.md](docs/SECURITY.md) for full security details and [privacy.
 
 ### Frontend
 
-- React 18 (via CDN)
+- React 18, served by the app itself. No npm packages
+- The app is written in `app/src/app.jsx`. After changing it, run `node build.mjs` (Node 18+) to make `app/app.js`, the file browsers run
 - Plain CSS (`site.css` for the website, `app/tracker.css` for the app)
 - Pure JavaScript (ES6+)
 
@@ -528,7 +529,10 @@ ChainOfDots/
 ├── app-init.js         # Cookie consent banner (keep in sync with app/app-init.js)
 ├── app/                # Main application
 │   ├── .htaccess       # Environment variables (DB credentials, encryption key) - NOT IN GIT
-│   ├── index.html      # Habit tracker (React frontend)
+│   ├── index.html      # The page that loads the app
+│   ├── src/app.jsx     # Habit tracker (React). Edit this one
+│   ├── app.js          # Made from src/app.jsx by build.mjs
+│   ├── vendor/         # React and PapaParse
 │   ├── tracker.css     # App styles
 │   ├── app-init.js     # Copy of the cookie consent banner
 │   ├── install.js      # Lets the app offer its own "Add to home screen" button
@@ -561,6 +565,7 @@ ChainOfDots/
 │   ├── QUICK_REFERENCE.md  # Quick setup guide
 │   ├── .env.example    # Environment variables template
 │   └── .htaccess.example   # Apache environment config example
+├── build.mjs           # Makes app/app.js from app/src/app.jsx
 ├── deploy.sh           # Uploads the live site (rsync over SSH)
 ├── README.md           # This file
 └── .gitignore          # Excludes sensitive files (app/.htaccess, email_config.php, etc.)

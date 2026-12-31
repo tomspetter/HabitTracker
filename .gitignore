@@ -50,6 +50,9 @@ app/test_*.php
 app/.htaccess
 app/db_config.php
 
+# Babel, downloaded by build.mjs
+.build/
+
 # Private working notes (kept local, never published)
 TODO.md
 LAUNCH-CHECKLIST.md

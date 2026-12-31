@@ -11,6 +11,7 @@
 # - Live settings (app/.htaccess, .env, email_config.php) are never touched.
 # - Replaced files are saved first, in ~/deploy-backups on the server. The newest
 #   4 backups are kept, and older ones are cleared after a deploy that worked.
+# - app/app.js must be up to date with app/src/app.jsx. Run: node build.mjs
 # - Database changes in app/migrations/ are not run. Do those by hand, first.
 
 set -euo pipefail
@@ -32,10 +33,11 @@ SITE_FILES=(
     images/logo-dark.svg images/logo.svg images/preview.png
 )
 APP_FILES=(
-    index.html app-init.js install.js tracker.css manifest.webmanifest
+    index.html app.js app-init.js install.js tracker.css manifest.webmanifest
     admin.php admin.css reminders.php send-reminders.php
     cron.php unused-accounts.php
     config.php security.php email_service.php verification_helpers.php
+    vendor/react-18.3.1.min.js vendor/react-dom-18.3.1.min.js vendor/papaparse-5.3.2.min.js
     api/.htaccess api/account.php api/auth.php api/data.php
     apple-touch-icon.png favicon.ico favicon.svg
     fonts/gabarito.woff2
@@ -43,7 +45,7 @@ APP_FILES=(
     images/icon-192.png images/icon-512.png images/icon-maskable-512.png
 )
 # In git, but not needed on the server
-NOT_UPLOADED='^(docs/|app/migrations/|app/schema\.sql$|app/email_config\.sample\.php$|(README|CHANGELOG)\.md$|LICENSE$|\.gitignore$|deploy\.sh$)'
+NOT_UPLOADED='^(docs/|app/migrations/|app/src/|app/schema\.sql$|app/email_config\.sample\.php$|(README|CHANGELOG)\.md$|LICENSE$|\.gitignore$|deploy\.sh$|build\.mjs$)'
 
 stop() { echo "Stopped: $*" >&2; exit 1; }
 remote() { ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$SERVER" "$@"; }
@@ -78,6 +80,9 @@ if [ -n "$(git status --porcelain -- "${ALL_FILES[@]}")" ]; then
     git status --short -- "${ALL_FILES[@]}"
     [ "$CHECK_ONLY" = yes ] || stop "commit these changes first, so what is live is always in git."
 fi
+
+# app.js is made from src/app.jsx, so an old one would put old code live
+node build.mjs --check || stop "build and commit app/app.js first."
 
 # --- Compare with the server -------------------------------------------------
 
@@ -134,6 +139,8 @@ expect() { # expect <wanted status codes> <url>
 expect 200 "$SITE_URL/"
 expect 200 "$SITE_URL/contact.html"
 expect 200 "$APP_URL/"
+expect 200 "$APP_URL/app.js"
+expect 200 "$APP_URL/vendor/react-dom-18.3.1.min.js"
 for file in .htaccess .env config.php email_config.php; do expect "403 404" "$APP_URL/$file"; done
 if curl -s -m 15 "$APP_URL/api/auth.php?action=check" | grep -q '"loggedIn"'; then
     echo "  ok   the app's API answers"
