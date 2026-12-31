@@ -1,6 +1,6 @@
 # ChainOfDots - Simple Habit Tracking
 
-**Version: 2.8.0**
+**Version: 2.9.0**
 
 A beautiful, minimalist habit tracker with a year-at-a-glance view. Track up to 6 daily habits with color-coded circular dots inspired by GitHub's contribution graph.
 
@@ -46,7 +46,7 @@ No installation needed to try it out!
 - **Circular Dots**: Clean, minimal circular indicators for each day (matching the "ChainOfDots" brand)
 - **Streak Tracking**: Current streak and best streak for each habit
 - **Chosen Days**: Pick the days of the week each habit is for. Days off don't break a chain
-- **Previous Years**: Look back at any earlier year that has a tick in it
+- **Previous Years**: Look back at any earlier year that has a tick in it. Earlier years can't be changed, except for the last 7 days
 - **Pause a Habit**: Take a habit off your screen without losing its dots or its chain, and resume it any time
 - **Quick Daily Tracking**: Check off today's habits with one click
 - **Auto-Save**: Changes are automatically saved to the server
@@ -439,7 +439,7 @@ See [docs/SECURITY.md](docs/SECURITY.md) for complete security documentation.
 - Sensitive file access blocked (.env, .git, .log, .sql, .md files)
 - Server-side storage only (no localStorage for sensitive data)
 - Request payload size limits (1MB max)
-- Habit limits (6 habits in the app, 25,000 max entries per save)
+- Habit limits (6 habits at a time, and 50,000 ticked days per account, about 22 years of six daily habits. Older ticks are never deleted to make room)
 
 ### GDPR/PIPEDA Compliance
 - **Cookie Consent Banner**: Opt-in/opt-out for analytics cookies

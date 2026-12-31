@@ -5,7 +5,7 @@
  * Configuration file for the habit tracker with MySQL database support
  * and server-side encryption for habit names.
  *
- * @version 2.8.0
+ * @version 2.9.0
  *
  * ENCRYPTION SECURITY MODEL:
  * - Habit names are encrypted server-side using AES-256-CBC
@@ -26,7 +26,7 @@
 // APPLICATION VERSION
 // ============================================================================
 
-define('APP_VERSION', '2.8.0');
+define('APP_VERSION', '2.9.0');
 
 // Load local development settings if present (git-ignored)
 if (file_exists(__DIR__ . '/config.local.php')) {
@@ -202,7 +202,7 @@ define('LOGIN_LOCKOUT_TIME', 900); // 15 minutes in seconds
 
 define('MAX_HABITS', 30);     // paused ones included; the app itself stops at 6 active ones
 define('MAX_SCHEDULE', 100); // times one habit's days can change before the oldest is dropped
-define('MAX_ENTRIES', 25000); // over ten years of six daily habits
+define('MAX_ENTRIES', 50000); // over 22 years of six daily habits; a backup this size must fit in readJsonInput
 define('MAX_REMINDERS_A_DAY', 200); // Brevo's free plan sends 300 emails a day, and codes need room
 define('REMINDER_ALERT_AT', 100);   // email ADMIN_EMAIL when this many go out in a day
 define('MAX_CHANGES', 500);   // in one save; the app sends the rest in the next one

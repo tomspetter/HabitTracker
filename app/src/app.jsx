@@ -25,7 +25,7 @@ const TopBar = ({ page, onNavigate, onLogout }) => (
 
 const Footer = () => (
     <footer className="tk-footer">
-        <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.8.0</span>
+        <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.9.0</span>
         <span className="tk-links">
             <a href={`${SITE}privacy.html`}>Privacy</a>
             <a href={`${SITE}terms.html`}>Terms</a>
@@ -459,6 +459,10 @@ const formatDay = (key, options) =>
 
 // Names the year too, unless it's this one
 const longDay = (key) => formatDay(key, { weekday: 'long', month: 'long', day: 'numeric', ...(key.slice(0, 4) !== localDayKey().slice(0, 4) && { year: 'numeric' }) });
+
+// Earlier years can't be changed. The last week always can, so December 31 can still
+// be ticked in the first days of January.
+const isLocked = (key, todayKey) => key.slice(0, 4) < todayKey.slice(0, 4) && key < addDays(todayKey, -7);
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -963,6 +967,7 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
 
     const day = openDay || todayKey;
     const isToday = day === todayKey;
+    const locked = isLocked(day, todayKey);
     const active = habits.filter(h => !isPaused(h));
     const paused = habits.filter(isPaused);
     const picked = habits.find(h => h.id === pickedId) || (habits.length === 1 ? habits[0] : null);
@@ -1041,12 +1046,16 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
 
     const isCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    // On phones the names and the years are swipeable rows: bring the chosen one into view.
+    const showInRow = (button) => {
+        const row = button.parentElement;
+        const left = button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2;
+        row.scrollTo({ left, behavior: isCalm() ? 'auto' : 'smooth' });
+    };
+
     const pickHabit = (e, id) => {
         setPickedId(id);
-        // On phones the names are one swipeable row: bring the chosen one into view.
-        const row = e.currentTarget.parentElement;
-        const left = e.currentTarget.offsetLeft - (row.clientWidth - e.currentTarget.offsetWidth) / 2;
-        row.scrollTo({ left, behavior: isCalm() ? 'auto' : 'smooth' });
+        showInRow(e.currentTarget);
     };
 
     const openPastDay = (key) => {
@@ -1119,10 +1128,11 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                         <div className="tk-problem" role="alert">
                             <p>{saveProblem === 'session'
                                 ? 'You were signed out, so your latest changes aren\u2019t saved. Log in again, then redo them.'
+                                : saveProblem !== 'retry' ? <React.Fragment>That tick isn’t saved, because your account is full. It holds {saveProblem.toLocaleString('en-US')} ticked days, and all of those are safe. <a href={`${SITE}contact.html`}>Contact us</a> and we’ll sort it out.</React.Fragment>
                                 : 'Your latest changes aren\u2019t saved yet. Check your connection and keep this page open.'}</p>
                             {saveProblem === 'session'
                                 ? <button type="button" className="tk-btn tk-small" onClick={onLogout}>Log in again</button>
-                                : <button type="button" className="tk-btn tk-small" onClick={onRetrySave}>Try again</button>}
+                                : saveProblem === 'retry' && <button type="button" className="tk-btn tk-small" onClick={onRetrySave}>Try again</button>}
                         </div>
                     )}
                     <div className="tk-panel">
@@ -1131,13 +1141,14 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                         {ready && habits.length > 0 && (
                             <React.Fragment>
                                 {ticks === 0 && isToday && active.length > 0 && <p className="tk-how">{active.length === 1 ? 'Done it today? Tap the circle.' : 'Done one today? Tap its circle.'}</p>}
+                                {locked && <p className="tk-locked">Earlier years can’t be changed.</p>}
                                 {shown.length > 0 && <ul className={`tk-dabs${shown.length > 4 ? ' tk-many' : ''}${shown.length === 1 ? ' tk-one' : ''}`} style={{ '--n': Math.min(shown.length, MAX_HABITS) }}>
                                     {shown.map((habit, i) => {
                                         const on = done(habit, day);
                                         const next = (i + 1) % MAX_HABITS ? shown[i + 1] : null; // a new row starts after six
                                         return (
                                             <li key={habit.id} className={on && next && done(next, day) ? 'tk-linked' : ''} style={{ '--c': habit.color, '--next': next ? next.color : habit.color }}>
-                                                <button type="button" className={`tk-dab${isDue(habit, day) ? '' : ' tk-dab-off'}`} aria-pressed={on} aria-label={`${habit.name}, done ${isToday ? 'today' : longDay(day)}`} onClick={() => onToggle(habit.id, day)}>
+                                                <button type="button" className={`tk-dab${isDue(habit, day) ? '' : ' tk-dab-off'}`} aria-pressed={on} aria-disabled={locked || undefined} aria-label={`${habit.name}, done ${isToday ? 'today' : longDay(day)}`} onClick={() => !locked && onToggle(habit.id, day)}>
                                                     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 17l7 7L26 9" /></svg>
                                                 </button>
                                                 <h2>{habit.name}</h2>
@@ -1182,7 +1193,7 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                             <h2 id="tk-year-title">{year ? `Your ${year} in dots` : 'Your year of dots'}</h2>
                             {years.length > 0 && (
                                 <div className="tk-years" role="group" aria-label="Show year">
-                                    {[null, ...years].map(y => <button key={y || 'last'} type="button" aria-pressed={year === y} onClick={() => setYear(y)}>{y || 'Last 12 months'}</button>)}
+                                    {[null, ...years].map(y => <button key={y || 'last'} type="button" aria-pressed={year === y} onClick={(e) => { setYear(y); showInRow(e.currentTarget); }}>{y || 'Last 12 months'}</button>)}
                                 </div>
                             )}
                         </div>
@@ -1203,7 +1214,7 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                             ))}
                         </div>
                         <p className="tk-sum">{summary()}</p>
-                        <p className="tk-tip">Missed ticking something off? Pick any day to open it above.</p>
+                        <p className="tk-tip">{year ? 'Pick any day to see it above. Earlier years can’t be changed.' : 'Missed ticking something off? Pick any day to open it above.'}</p>
                     </section>
                 )}
             </main>
@@ -1560,7 +1571,7 @@ const HabitTracker = () => {
     const [loading, setLoading] = useState(true);
     const [currentPage, setCurrentPage] = useState('tracker');
     const [loadState, setLoadState] = useState('loading'); // 'loading', 'ready' or 'error'
-    const [saveProblem, setSaveProblem] = useState(null); // null, 'retry' or 'session'
+    const [saveProblem, setSaveProblem] = useState(null); // null, 'retry', 'session', or the limit if the account is full
     const [notice, setNotice] = useState(''); // shown on the log in screen
     const [habits, setHabits] = useState([]);
     const [habitData, setHabitData] = useState({});
@@ -1663,6 +1674,7 @@ const HabitTracker = () => {
 
     const send = async () => {
         let behind = false;
+        let limit = null;
         while (pending.current.length > 0) {
             const { csrfToken, canSave } = latest.current;
             if (!canSave || !csrfToken) return;
@@ -1692,14 +1704,15 @@ const HabitTracker = () => {
                 Object.assign(newIds.current, result.newIds);
                 pending.current = pending.current.filter(c => !batch.includes(c));
                 behind = behind || result.behind;
-                setSaveProblem(null);
+                limit = result.limit || limit;
+                setSaveProblem(limit);
             } catch (err) {
                 console.error('Failed to save data:', err);
                 setSaveProblem('retry');
                 return;
             }
         }
-        if (behind) await load(true); // a habit was deleted on another device
+        if (behind) await load(true); // a habit was deleted on another device, or a tick didn't fit
     };
 
     const saveNow = () => inTurn(send);

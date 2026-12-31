@@ -115,13 +115,15 @@ if ($action === 'load') {
 
 /**
  * Apply checked changes in order. $newIds links the browser's names for new habits
- * to their real IDs. Returns [$newIds, whether something didn't fit any more].
+ * to their real IDs. Returns [$newIds, whether something didn't fit any more, whether
+ * the account is full].
  */
 function applyChanges($pdo, $userId, $changes, $newIds) {
     $stmt = $pdo->prepare("SELECT id FROM habits WHERE user_id = ? ORDER BY sort_order, id");
     $stmt->execute([$userId]);
     $own = array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)); // only ever touch these
     $behind = false;
+    $full = false;
     $ticks = [];
 
     foreach ($changes as $change) {
@@ -206,13 +208,13 @@ function applyChanges($pdo, $userId, $changes, $newIds) {
     if ($rows) {
         $stmt = $pdo->prepare("SELECT COUNT(*) FROM habit_entries e JOIN habits h ON h.id = e.habit_id WHERE h.user_id = ?");
         $stmt->execute([$userId]);
-        if ($stmt->fetchColumn() + count($rows) > MAX_ENTRIES) {
-            throw new LengthException('Too many habit entries (maximum ' . MAX_ENTRIES . ' allowed)');
-        }
-        insertEntries($pdo, $rows);
+        $room = max(0, MAX_ENTRIES - (int)$stmt->fetchColumn());
+        // Never make room by deleting. What doesn't fit is left out, and the app says so.
+        $full = count($rows) > $room;
+        insertEntries($pdo, array_slice($rows, 0, $room));
     }
 
-    return [$newIds, $behind];
+    return [$newIds, $behind || $full, $full];
 }
 
 if ($action === 'change') {
@@ -227,7 +229,7 @@ if ($action === 'change') {
     ignore_user_abort(true);
 
     try {
-        [$newIds, $behind] = changeHabits($userId, function ($pdo) use ($userId, $changes) {
+        [$newIds, $behind, $full] = changeHabits($userId, function ($pdo) use ($userId, $changes) {
             return applyChanges($pdo, $userId, $changes, $_SESSION['new_habits'] ?? []);
         });
         $_SESSION['new_habits'] = array_slice($newIds, -50, null, true);
@@ -235,10 +237,9 @@ if ($action === 'change') {
         echo json_encode([
             'success' => true,
             'newIds' => (object)$newIds,
-            'behind' => $behind
+            'behind' => $behind,
+            'limit' => $full ? MAX_ENTRIES : null
         ]);
-    } catch (LengthException $e) {
-        jsonError($e->getMessage(), 400);
     } catch (Exception $e) {
         error_log('Error saving habit data: ' . $e->getMessage());
         jsonError('Failed to save data', 500);
