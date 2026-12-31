@@ -144,6 +144,7 @@
           <li><strong>Email Verification:</strong> To verify your email address during registration</li>
           <li><strong>Password Resets:</strong> To send password reset codes when requested</li>
           <li><strong>Reminders (Optional):</strong> To email you when you still have something to tick off that day. They are off unless you turn them on. Turn them off with the link in any reminder, or in Settings. They pause if you haven’t used the app for two weeks</li>
+          <li><strong>Unused Account Warnings:</strong> To warn you by email before an unused account is deleted</li>
           <li><strong>Analytics (Optional):</strong> To understand how users interact with the app (only with your consent)</li>
         </ul>
         <p>
@@ -154,12 +155,13 @@
         <h2>Third-Party Services</h2>
         <h3>Brevo (Email Service)</h3>
         <p>
-          I use Brevo to send transactional emails (email verification codes, password reset codes, and reminders if you turned them on). Brevo receives:
+          I use Brevo to send transactional emails (email verification codes, password reset codes, warnings before an unused account is deleted, and reminders if you turned them on). Brevo receives:
         </p>
         <ul>
           <li>Your email address</li>
           <li>Verification or reset codes</li>
           <li>That a reminder was sent to you, if you turned them on. Reminders never name your habits</li>
+          <li>That you were warned about an unused account, and the date it will be deleted</li>
         </ul>
         <p>
           Brevo does <strong>NOT</strong> receive your habit data, passwords, or any other personal information.
@@ -225,6 +227,7 @@
         <h2>Data Retention</h2>
         <ul>
           <li><strong>Account Data:</strong> Retained while your account is active</li>
+          <li><strong>Unused Accounts:</strong> If you don’t use your account for 12 months, I’ll email you to say it will be deleted in 30 days, and again 7 days before. Log in before then to keep it. Otherwise your account and habits are deleted, and removed from backups within 14 days</li>
           <li><strong>Deleted Accounts:</strong> Immediately removed from active database; backups deleted within 14 days</li>
           <li><strong>Verification Codes:</strong> Automatically deleted after 15 minutes</li>
           <li><strong>Session Data:</strong> Deleted after 1 hour of inactivity or when you log out</li>
