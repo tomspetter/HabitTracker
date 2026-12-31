@@ -1,6 +1,6 @@
 # ChainOfDots - Simple Habit Tracking
 
-**Version: 2.7.0**
+**Version: 2.8.0**
 
 A beautiful, minimalist habit tracker with a year-at-a-glance view. Track up to 6 daily habits with color-coded circular dots inspired by GitHub's contribution graph.
 
@@ -46,6 +46,7 @@ No installation needed to try it out!
 - **Circular Dots**: Clean, minimal circular indicators for each day (matching the "ChainOfDots" brand)
 - **Streak Tracking**: Current streak and best streak for each habit
 - **Chosen Days**: Pick the days of the week each habit is for. Days off don't break a chain
+- **Previous Years**: Look back at any earlier year that has a tick in it
 - **Pause a Habit**: Take a habit off your screen without losing its dots or its chain, and resume it any time
 - **Quick Daily Tracking**: Check off today's habits with one click
 - **Auto-Save**: Changes are automatically saved to the server
@@ -497,7 +498,6 @@ See [docs/SECURITY.md](docs/SECURITY.md) for full security details and [privacy.
 - **Email Reminders**: Daily notifications and streak alerts
 - **Achievement Badges**: Milestone celebrations (7-day, 30-day streaks, etc.)
 - **Two-Factor Authentication**: Optional 2FA for enhanced security
-- **Multi-year Support**: View and track habits across multiple years
 - **Encryption Key Rotation**: Automated key rotation with re-encryption
 
 ## Technology Stack

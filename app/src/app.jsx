@@ -25,7 +25,7 @@ const TopBar = ({ page, onNavigate, onLogout }) => (
 
 const Footer = () => (
     <footer className="tk-footer">
-        <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.7.0</span>
+        <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.8.0</span>
         <span className="tk-links">
             <a href={`${SITE}privacy.html`}>Privacy</a>
             <a href={`${SITE}terms.html`}>Terms</a>
@@ -457,7 +457,8 @@ const addDays = (key, n) => {
 const formatDay = (key, options) =>
     new Date(`${key}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
 
-const longDay = (key) => formatDay(key, { weekday: 'long', month: 'long', day: 'numeric' });
+// Names the year too, unless it's this one
+const longDay = (key) => formatDay(key, { weekday: 'long', month: 'long', day: 'numeric', ...(key.slice(0, 4) !== localDayKey().slice(0, 4) && { year: 'numeric' }) });
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -923,9 +924,9 @@ const Reminders = ({ title, csrfToken }) => {
 // TRACKER SCREEN
 // ====================================================================
 
-// Twelve calendar months, the current one first.
-const buildMonths = (todayKey) => {
-    const [year, month] = todayKey.split('-').map(Number);
+// Twelve calendar months, newest first, ending with the month this day is in.
+const buildMonths = (lastKey) => {
+    const [year, month] = lastKey.split('-').map(Number);
     return Array.from({ length: 12 }, (_, m) => {
         const first = new Date(Date.UTC(year, month - 1 - m, 1));
         const start = first.toISOString().slice(0, 10);
@@ -945,6 +946,7 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
     const [openDay, setOpenDay] = useState(null); // null means today
     const [pickedId, setPickedId] = useState(null); // null means all habits
     const [focusKey, setFocusKey] = useState(null);
+    const [year, setYear] = useState(null); // null means the last 12 months
     const [dialog, setDialog] = useState(null);
     const monthsRef = React.useRef(null);
 
@@ -964,7 +966,20 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
     const active = habits.filter(h => !isPaused(h));
     const paused = habits.filter(isPaused);
     const picked = habits.find(h => h.id === pickedId) || (habits.length === 1 ? habits[0] : null);
-    const months = React.useMemo(() => buildMonths(todayKey), [todayKey]);
+    const months = React.useMemo(() => buildMonths(year ? `${year}-12-31` : todayKey), [todayKey, year]);
+
+    // Earlier years with a tick in them. This year is always within the last 12 months.
+    const years = React.useMemo(() => {
+        const start = buildMonths(todayKey)[11].start;
+        const found = new Set(year ? [year] : []); // the one on screen stays, even if its last tick is removed
+        const old = habits.flatMap(h => Object.entries(habitData[h.id] || {}).filter(([key, on]) => on && key < start).map(([key]) => key.slice(0, 4)));
+        old.forEach(y => { if (y < todayKey.slice(0, 4)) found.add(y); });
+        return [...found].sort().reverse();
+    }, [habits, habitData, todayKey, year]);
+
+    // Tab goes to the open day, or to the newest one if that isn't on screen
+    const onScreen = (key) => months.some(m => m.start.slice(0, 7) === key.slice(0, 7));
+    const tabKey = [focusKey, day].find(key => key && onScreen(key)) || months[0].days[months[0].days.length - 1].key;
     const done = (habit, key) => !!(habitData[habit.id] || {})[key];
 
     // Each day shows the habits that weren't paused on it, so pausing one never
@@ -1012,13 +1027,16 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
     };
 
     const summary = () => {
-        const lastYear = Array.from({ length: 365 }, (_, i) => addDays(todayKey, -i));
+        const keys = year ? months.flatMap(m => m.days.map(d => d.key)) : Array.from({ length: 365 }, (_, i) => addDays(todayKey, -i));
+        const when = year ? `in ${year}` : 'in the last year';
         if (picked) {
-            const total = lastYear.filter(key => done(picked, key)).length;
-            return `${picked.name}: ${plural(total, 'day')} in the last year. Longest chain, ${plural(longestStreakOf(picked, habitData[picked.id], todayKey), 'day')}.`;
+            const total = keys.filter(key => done(picked, key)).length;
+            const days = habitData[picked.id] || {};
+            const counted = year ? Object.fromEntries(keys.map(key => [key, days[key]])) : days;
+            return `${picked.name}: ${plural(total, 'day')} ${when}. Longest chain${year ? ' that year' : ''}, ${plural(longestStreakOf(picked, counted, todayKey), 'day')}.`;
         }
-        const full = lastYear.filter(key => counted(key).length > 0 && counted(key).every(h => done(h, key))).length;
-        return `${plural(full, 'day')} in the last year with every habit done.`;
+        const full = keys.filter(key => counted(key).length > 0 && counted(key).every(h => done(h, key))).length;
+        return `${plural(full, 'day')} ${when} with every habit done.`;
     };
 
     const isCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1073,7 +1091,7 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                 data-day={key}
                 className={names.join(' ')}
                 style={{ ...place, '--fill': picked ? (linked ? picked.color : 'var(--empty)') : wheel(key) }}
-                tabIndex={key === (focusKey || day) ? 0 : -1}
+                tabIndex={key === tabKey ? 0 : -1}
                 aria-pressed={key === day}
                 aria-label={`${longDay(key)}, ${what}`}
                 onClick={() => openPastDay(key)}
@@ -1160,7 +1178,14 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                 </div>
                 {ready && habits.length > 0 && (
                     <section className="tk-wrap tk-year" aria-labelledby="tk-year-title">
-                        <h2 id="tk-year-title">Your year of dots</h2>
+                        <div className="tk-year-head">
+                            <h2 id="tk-year-title">{year ? `Your ${year} in dots` : 'Your year of dots'}</h2>
+                            {years.length > 0 && (
+                                <div className="tk-years" role="group" aria-label="Show year">
+                                    {[null, ...years].map(y => <button key={y || 'last'} type="button" aria-pressed={year === y} onClick={() => setYear(y)}>{y || 'Last 12 months'}</button>)}
+                                </div>
+                            )}
+                        </div>
                         <div className="tk-pick" role="group" aria-label="Show habits">
                             {habits.length > 1 && (
                                 <button type="button" aria-pressed={!picked} style={{ '--c': `conic-gradient(${(active.length ? active : paused).map((h, i, all) => `${h.color} ${i * 100 / all.length}% ${(i + 1) * 100 / all.length}%`).join(', ')})` }} onClick={(e) => pickHabit(e, null)}>All habits</button>

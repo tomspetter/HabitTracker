@@ -99,6 +99,11 @@
 .tk-year { padding-top: 72px; padding-bottom: 72px; }
 .tk-year h2 { font-size: 2.2rem; line-height: 1.1; font-weight: 800; letter-spacing: -.01em; margin-bottom: 18px; }
 .tk .tk-year h2 { margin-bottom: 6px; }
+.tk-year-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; }
+.tk-years { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; border-radius: 26px; background: var(--empty); }
+.tk .tk-years button { padding: 7px 16px; border-radius: 99px; font-weight: 600; }
+.tk .tk-years button:hover { background: #dcdef0; }
+.tk .tk-years [aria-pressed=true] { background: var(--ink); color: #fff; }
 /* Stays in reach while scrolling through the year. */
 .tk-pick { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 -12px 16px; padding: 12px 12px 20px; background: linear-gradient(var(--page) calc(100% - 12px), #fafaff00); }
 .tk .tk-pick button { display: flex; align-items: center; gap: 9px; padding: 9px 18px 9px 12px; border-radius: 99px; background: var(--empty); text-align: left; overflow-wrap: anywhere; }
@@ -287,9 +292,9 @@
 
 /* Windows high contrast mode replaces colours, so put edges and state back. */
 @media (forced-colors: active) {
-  .tk .tk-btn, .tk-panel, .tk-problem, .tk .tk-pick button, .tk-periods, .tk-dialog { border: 1px solid; }
+  .tk .tk-btn, .tk-panel, .tk-problem, .tk .tk-pick button, .tk-periods, .tk-years, .tk-dialog { border: 1px solid; }
   .tk-top nav [aria-current] { text-decoration: underline; text-underline-offset: 4px; }
-  .tk .tk-pick [aria-pressed=true], .tk .tk-periods [aria-pressed=true] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .tk .tk-pick [aria-pressed=true], .tk .tk-periods [aria-pressed=true], .tk .tk-years [aria-pressed=true] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .tk-dab[aria-pressed=true]::before { forced-color-adjust: none; background: Highlight; }
   .tk-dab[aria-pressed=true] svg { stroke: HighlightText; }
   .tk-dab[aria-pressed=false] svg { stroke: GrayText; }
