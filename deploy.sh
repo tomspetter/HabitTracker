@@ -45,7 +45,7 @@ APP_FILES=(
     images/icon-192.png images/icon-512.png images/icon-maskable-512.png
 )
 # In git, but not needed on the server
-NOT_UPLOADED='^(docs/|app/migrations/|app/src/|app/schema\.sql$|app/email_config\.sample\.php$|(README|CHANGELOG)\.md$|LICENSE$|\.gitignore$|deploy\.sh$|build\.mjs$)'
+NOT_UPLOADED='^(docs/|app/migrations/|app/src/|app/schema\.sql$|app/email_config\.sample\.php$|(README|CHANGELOG|CLAUDE)\.md$|LICENSE$|\.gitignore$|deploy\.sh$|build\.mjs$)'
 
 stop() { echo "Stopped: $*" >&2; exit 1; }
 remote() { ssh -n -o BatchMode=yes -o ConnectTimeout=10 "$SERVER" "$@"; }

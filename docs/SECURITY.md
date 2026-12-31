@@ -17,12 +17,12 @@ This is a personal project. I aim to reply within 7 days, and fixes are best eff
 
 | Version | Supported |
 | ------- | --------- |
-| 2.3.x   | Yes |
-| 2.0.x to 2.2.x | Please upgrade |
+| 2.10.x  | Yes |
+| 2.0.x to 2.9.x | Please upgrade |
 | 1.x     | No. Please upgrade: 2.0.0 fixes security problems in these versions |
 | Before 1.0 | No. Do not use |
 
-See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md).
+See [Upgrading from an older version](#upgrading-from-an-older-version) and the [changelog](../CHANGELOG.md).
 
 ## What Is Protected in a Database Breach
 
@@ -167,9 +167,10 @@ Then check the headers with [securityheaders.com](https://securityheaders.com), 
 
 If the app is behind a proxy or CDN, make sure PHP sees the visitor's real IP address. Otherwise everyone shares the same per-IP limits.
 
-### Upgrading from 1.x
+### Upgrading from an older version
 
-- Back up the database, then run `app/migrations/2026-12-27-login-attempts-unique-email.sql` once. Failed-login lockouts need it. Accounts and habits aren't touched
+- Back up the database, then run the files in `app/migrations/` that are newer than your version. "Upgrading" in the [changelog](../CHANGELOG.md) says which. None of them change existing habits or ticks
+- From 1.x, that includes `2026-12-27-login-attempts-unique-email.sql`. Failed-login lockouts need it
 - Make sure `HABIT_ENCRYPTION_KEY` is set. Keep the same key, or existing habit names can't be read
 
 ## GDPR & PIPEDA Compliance

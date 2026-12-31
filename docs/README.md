@@ -12,13 +12,14 @@ Welcome to the ChainOfDots documentation directory. This folder contains all tec
   - Deployment considerations
   - Input validation and attack prevention
   - Email security features
-  - Data breach response procedures
+  - Rate limits and known limitations
 
-- **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - Quick setup guide
-  - Database setup
-  - Environment configuration
-  - Email service setup
-  - Common troubleshooting
+- **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - Settings, commands and fixes
+  - Database setup and backups
+  - Updating your copy
+  - Building the app after a change
+  - Reminder and unused account jobs
+  - Common problems
 
 ### Implementation Guides
 
@@ -26,27 +27,31 @@ Welcome to the ChainOfDots documentation directory. This folder contains all tec
   - GDPR/PIPEDA cookie consent requirements
   - Implementation details
   - Maintenance during redesigns
-  - Ad blocker bypass strategy (app-init.js naming)
+  - Which cookies are used
 
 ### Configuration Examples
 
 - **[.env.example](.env.example)** - Environment variables template
   - Database credentials format
   - Encryption key setup
-  - For use with PHP dotenv packages
+  - For command line use. The app itself reads server settings, not this file
 
 - **[.htaccess.example](.htaccess.example)** - Apache environment configuration
   - SetEnv directives for Apache servers
   - Encryption key configuration
-  - Database credential overrides
+  - Database credentials
+  - Who can open the accounts page
+  - The app's security rules
 
 ## Quick Links
 
 ### For Developers
 
 - [Main README](../README.md) - Project overview and features
+- [CHANGELOG.md](../CHANGELOG.md) - What changed in each version
+- [CLAUDE.md](../CLAUDE.md) - How the code fits together, and what is easy to break
 - [SECURITY.md](SECURITY.md) - Security implementation details
-- [QUICK_REFERENCE.md](QUICK_REFERENCE.md) - Fast setup guide
+- [QUICK_REFERENCE.md](QUICK_REFERENCE.md) - Settings and commands
 
 ### For Self-Hosters
 
@@ -68,7 +73,8 @@ docs/
 ├── README.md              # This file - documentation index
 ├── SECURITY.md            # Security & privacy documentation
 ├── COOKIE-CONSENT.md      # Cookie consent implementation guide
-├── QUICK_REFERENCE.md     # Quick setup reference
+├── QUICK_REFERENCE.md     # Settings, commands and fixes
+├── screenshots/           # Pictures for the main README
 ├── .env.example           # Environment variables template
 └── .htaccess.example      # Apache configuration example
 ```

@@ -8,15 +8,9 @@ A beautiful, minimalist habit tracker with a year-at-a-glance view. Track up to 
 
 **Try it now at [chainofdots.com](https://chainofdots.com)** - Free to sign up and use!
 
-You can either:
-- **Sign up and use it** - Create a free account and start tracking your habits
-- **View as a demo** - See the app in action before deciding to fork and self-host
-
-No installation needed to try it out!
+Sign up for a free account and start tracking, or try the sample year on the home page first.
 
 ---
-
-> **Note:** Now with secure authentication, statistics, and account management!
 
 ![Habit Tracker Preview](images/preview.png)
 
@@ -38,38 +32,50 @@ No installation needed to try it out!
 
 ![Statistics](docs/screenshots/stats.png)
 
+**Celebrations** — confetti when a chain reaches 7, 30, 100 or 365.
+
+![Confetti for a chain of 100](docs/screenshots/celebration.png)
+
+**Your days, your pace** — choose the days for each habit, and pause one when life gets busy.
+
+![Editing habits](docs/screenshots/edit-habits.png)
+
 ## Features
 
 ### Core Tracking
-- **Year-at-a-Glance View**: 365-day calendar grid showing your entire year
-- **6 Color-Coded Habits**: Track up to 6 different habits with rainbow colors (red, orange, yellow, green, blue, purple)
+- **Year-at-a-Glance View**: The last 12 months of dots on one page, newest month first
+- **6 Color-Coded Habits**: Track up to 6 habits at a time, in rainbow colors (red, orange, yellow, green, blue, purple)
 - **Circular Dots**: Clean, minimal circular indicators for each day (matching the "ChainOfDots" brand)
-- **Streak Tracking**: Current streak and best streak for each habit
+- **Chains**: Current and longest chain for each habit
 - **Chosen Days**: Pick the days of the week each habit is for. Days off don't break a chain
 - **Celebrations**: Confetti and a kind word when a chain reaches 7, 30, 100 or 365
 - **Previous Years**: Look back at any earlier year that has a tick in it. Earlier years can't be changed, except for the last 7 days
 - **Pause a Habit**: Take a habit off your screen without losing its dots or its chain, and resume it any time
-- **Quick Daily Tracking**: Check off today's habits with one click
-- **Auto-Save**: Changes are automatically saved to the server
+- **Quick Daily Tracking**: Tick off today's habits with one tap
+- **Auto-Save**: Changes save by themselves, and show up on your other devices
+- **Email Reminders**: Optional, at an hour each person picks, and only when something is left to tick. Off by default
+- **Add to Home Screen**: Opens like an app on a phone
 
 ### Statistics & Analytics
 - **Time Period Filters**: View stats for last 7 days, 30 days, or full year
 - **Completion Rates**: Percentage completion for each habit
-- **Overall Dashboard**: Total check-ins, average completion rate, best performing habit
+- **Overall Summary**: Dots filled in, overall completion, and your strongest habit
 - **Visual Progress Bars**: Color-coded progress indicators per habit
 
 ### Account Management
 - **Email-Based Authentication**: Secure user accounts with email verification
 - **Email Verification**: 6-digit verification codes sent via Brevo API
+- **Keep Me Logged In**: For 30 days from the last visit, on devices you choose
 - **Password Reset**: Secure password recovery with 6-digit verification codes
 - **Password Management**: Change your password anytime from settings
-- **Data Export**: Download your data as CSV (user-friendly) or JSON (complete backup)
+- **Data Export**: Download your data as CSV (for spreadsheets) or JSON (complete backup, with chosen days and pauses)
 - **Data Import**: Restore from CSV or JSON files
 - **Account Deletion**: Permanently delete your account and all data
+- **Unused Accounts**: Can be deleted after 12 months, after two warning emails. Off until you turn it on
+- **Accounts Page**: Whoever runs the app can see how many people use it, without emails or habit names
 
 ### Security & Privacy
 - **AES-256 Encryption**: Habit names encrypted server-side with user-specific keys
-- **Email Reminders**: Optional daily reminder at a time each person picks. Off by default
 - **Email Verification**: Required email verification for new account registration
 - **Password Reset Flow**: Secure 3-step password recovery with verification codes
 - **Bcrypt Password Hashing**: Industry-standard password encryption (never stored in plain text)
@@ -79,15 +85,16 @@ No installation needed to try it out!
 - **Security Headers**: X-Frame-Options, CSP, HSTS, Permissions-Policy
 - **Code Expiration**: Verification codes expire after 15 minutes
 - **Attempt Limiting**: Maximum 5 code attempts per address per 15 minutes (requesting new codes does not reset the count)
-- **Session Management**: 1-hour session timeout with automatic renewal
-- **Server-Side Storage**: All data stored securely on the server (no localStorage)
-- **Protected Data Directory**: `.htaccess` blocks direct file access
+- **Session Management**: 1-hour session timeout with automatic renewal, unless a device is kept logged in
+- **Server-Side Storage**: Habits are stored on the server, not in the browser
+- **Protected Files**: `.htaccess` blocks configuration, SQL and hidden files
 - **Account Enumeration Prevention**: Sign-up, login and password reset don't reveal whether an account exists
 - **GDPR/PIPEDA Compliant**: Cookie consent, privacy policy, data export/deletion rights
 
 ### Design
 - **Linked Chains**: Days in a row join up into a chain, with the latest month first
-- **Mobile Responsive**: Works seamlessly on desktop and mobile devices
+- **Mobile Responsive**: Works on desktop and mobile devices
+- **Accessible**: Works by keyboard and screen reader, in high contrast mode, and with reduced motion
 
 ## Getting Started
 
@@ -167,8 +174,8 @@ No installation needed to try it out!
    php -S localhost:8000
    ```
 9. Open `http://localhost:8000` in your web browser (marketing site)
-10. Click "Launch App" to access the habit tracker at `http://localhost:8000/app/`
-11. Click "Register" to create your account
+10. Click "Sign up free", or open the app at `http://localhost:8000/app/`
+11. Create your account
 12. Check your email for the 6-digit verification code
 13. **Optional: email reminders.** Set `APP_LINK` in `email_config.php` to the app's address, then add this to cron:
     ```
@@ -191,16 +198,9 @@ For emails to be trusted and not marked as spam, add these DNS records to your d
 
 Brevo provides these records in **Senders & IP** → **Domains** after you add your domain. Add them as TXT records in your DNS settings.
 
-### First Time Setup
+### Updating Your Copy
 
-1. Navigate to the app in your browser
-2. Click "Don't have an account? Register"
-3. Enter your email address
-4. Choose a strong password (min 8 characters)
-5. Click "Send Verification Code"
-6. Check your email for the 6-digit code
-7. Enter the code to complete registration
-8. Start tracking your habits!
+Back up the database, read "Upgrading" in [CHANGELOG.md](CHANGELOG.md) for each version since yours, and run any new files in `app/migrations/` before uploading. Keep your own `app/.htaccess` and `app/email_config.php`. See the [quick reference](docs/QUICK_REFERENCE.md#updating-your-copy).
 
 ## Deploying to a Public Server
 
@@ -374,23 +374,23 @@ See [docs/SECURITY.md](docs/SECURITY.md) for complete security documentation.
 ## Usage
 
 ### Habit Tracking
-- **Add a Habit**: Click "Add Habit" button (max 6 habits)
-- **Rename a Habit**: Click on the habit name to edit it
-- **Mark Today**: Use the checkbox next to each habit name
-- **Mark Any Day**: Click on any circular dot in the calendar grid
-- **Remove a Habit**: Click "Remove Habit" button, then click the trash icon next to a habit
-- **Auto-Save**: Changes are automatically saved to the server
+- **Tick today**: Tap a habit's circle. Tap again to undo
+- **Tick another day**: Pick it in the year of dots. It opens at the top, ready to change. Earlier years are for looking only, except the last 7 days
+- **Add a habit**: "Add a habit", up to 6 at a time
+- **Change a habit**: "Edit habits" is where you rename, recolor, reorder, pause or delete, and choose the days of the week
+- **See one habit's chains**: Pick its name above the year of dots
+- **See an earlier year**: Pick it above the year of dots. The buttons appear once you have ticks from before the last 12 months
 
 ### Navigation
 - **Tracker**: Main habit tracking page (default view)
 - **Statistics**: View analytics and insights for your habits
-- **Settings**: Manage your account, export/import data, change password
-- **Logout**: Click the logout button in the navigation bar
+- **Settings**: Reminders, staying logged in, password, backups, and deleting your account
+- **Log out**: At the top of every page
 
 ### Data Management
 - **Export as CSV**: Download readable spreadsheet format (open in Excel/Google Sheets)
 - **Export as JSON**: Download complete backup in JSON format
-- **Import Data**: Restore from previously exported CSV or JSON files (auto-detected)
+- **Restore**: From a CSV or JSON file you downloaded. It replaces the habits you have, and shows what's in the file first
 - **Delete Account**: Permanently remove your account and all associated data
 
 ## Security & Privacy Features
@@ -435,10 +435,9 @@ See [docs/SECURITY.md](docs/SECURITY.md) for complete security documentation.
 - **Strict-Transport-Security**: HTTPS enforcement (when SSL enabled)
 
 ### Data Protection
-- Protected data directory (`.htaccess` blocks direct access)
 - Directory browsing disabled
 - Sensitive file access blocked (.env, .git, .log, .sql, .md files)
-- Server-side storage only (no localStorage for sensitive data)
+- Habits are stored on the server only
 - Request payload size limits (1MB max)
 - Habit limits (6 habits at a time, and 50,000 ticked days per account, about 22 years of six daily habits. Older ticks are never deleted to make room)
 
@@ -454,52 +453,13 @@ See [docs/SECURITY.md](docs/SECURITY.md) for complete security documentation.
 
 See [docs/SECURITY.md](docs/SECURITY.md) for full security details and [privacy.html](privacy.html) for privacy policy.
 
-## Roadmap
+## What's Next
 
-### ✅ Completed Features (v2.0.0)
+See [CHANGELOG.md](CHANGELOG.md) for everything that has been added. Ideas for later, with no dates:
 
-- **Email-Based Authentication System**
-  - Email verification with 6-digit codes (via Brevo API)
-  - Secure password reset flow with verification codes
-  - Email enumeration prevention
-  - Rate limiting and code expiration
-- **User Account Management**
-  - Server-side authentication with bcrypt password hashing
-  - CSRF protection on all state-changing requests
-  - Login rate limiting (5 attempts, 15-min lockout)
-  - Session management with 1-hour timeout
-- **Habit Tracking**
-  - Year-at-a-glance calendar (365 days with circular dots)
-  - 6 color-coded habits (rainbow palette)
-  - Streak tracking (current streak + best streak)
-  - Auto-save functionality
-- **Statistics & Analytics Page**
-  - Time period filters (7 days, 30 days, year)
-  - Completion percentages and rates
-  - Overall dashboard with best performing habit
-  - Color-coded progress bars
-- **Account Settings Page**
-  - Change password
-  - Export data (CSV and JSON formats)
-  - Import data (auto-detect CSV/JSON)
-  - Delete account with confirmation
-- **Marketing Site**
-  - Professional landing page with feature highlights
-  - About, Contact, and documentation pages
-  - ChainOfDots branding and logo
-- **Design & UX**
-  - Responsive navigation (desktop + mobile)
-  - Mobile responsive design
-  - Accessible UI with ARIA labels
-
-### 💡 Future Enhancements (Post v2.0)
-
-- **Better Mobile UX**: Larger tap targets, swipe gestures, improved scrolling
-- **Dark/Light Theme Toggle**: User-selectable color schemes
-- **Email Reminders**: Daily notifications and streak alerts
-- **Achievement Badges**: Milestone celebrations (7-day, 30-day streaks, etc.)
-- **Two-Factor Authentication**: Optional 2FA for enhanced security
-- **Encryption Key Rotation**: Automated key rotation with re-encryption
+- **Dark theme**
+- **Two-factor authentication**, optional
+- **Encryption key rotation**, with habit names encrypted again
 
 ## Technology Stack
 
@@ -508,13 +468,13 @@ See [docs/SECURITY.md](docs/SECURITY.md) for full security details and [privacy.
 - React 18, served by the app itself. No npm packages
 - The app is written in `app/src/app.jsx`. After changing it, run `node build.mjs` (Node 18+) to make `app/app.js`, the file browsers run
 - Plain CSS (`site.css` for the website, `app/tracker.css` for the app)
-- Pure JavaScript (ES6+)
 
 ### Backend
 
 - PHP 7.4+ with OpenSSL and PDO MySQL extensions (runs on 7.4 through 8.4)
 - MySQL 5.7+ database with AES-256-CBC encryption
 - Session-based authentication
+- Two optional cron jobs, for reminders and unused accounts
 - Server-side habit name encryption
 
 ## File Structure
@@ -544,6 +504,8 @@ ChainOfDots/
 │   ├── send-reminders.php  # Sends the reminders, run by cron
 │   ├── unused-accounts.php # Warns about unused accounts, then deletes them, run by cron
 │   ├── cron.php        # Settings the cron jobs share
+│   ├── migrations/     # Database changes, for updating an older copy
+│   ├── admin.css       # Accounts page styles
 │   ├── admin.php       # Account counts for whoever runs the app (set ADMIN_EMAIL)
 │   ├── config.php      # Configuration, encryption, and database functions
 │   ├── security.php    # Sessions, rate limits and input checks
@@ -565,11 +527,14 @@ ChainOfDots/
 │   ├── README.md       # Documentation index
 │   ├── SECURITY.md     # Security documentation
 │   ├── COOKIE-CONSENT.md  # Cookie consent implementation guide
-│   ├── QUICK_REFERENCE.md  # Quick setup guide
+│   ├── QUICK_REFERENCE.md  # Settings, commands and fixes
+│   ├── screenshots/    # Pictures in this README
 │   ├── .env.example    # Environment variables template
 │   └── .htaccess.example   # Apache environment config example
 ├── build.mjs           # Makes app/app.js from app/src/app.jsx
 ├── deploy.sh           # Uploads the live site (rsync over SSH)
+├── CHANGELOG.md        # What changed in each version
+├── CLAUDE.md           # Notes for working on the code with Claude Code
 ├── README.md           # This file
 └── .gitignore          # Excludes sensitive files (app/.htaccess, email_config.php, etc.)
 ```

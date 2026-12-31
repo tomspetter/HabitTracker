@@ -30,7 +30,3 @@ define('LETTERS_FROM', ''); // Name at the end of those emails. Empty means APP_
 // Email Templates
 define('EMAIL_VERIFICATION_SUBJECT', 'Verify your ChainOfDots email address');
 define('EMAIL_PASSWORD_RESET_SUBJECT', 'Reset your ChainOfDots password');
-
-// Token expiration times (in seconds)
-define('EMAIL_VERIFICATION_EXPIRY', 86400); // 24 hours
-define('PASSWORD_RESET_EXPIRY', 3600); // 1 hour

@@ -2,14 +2,14 @@
 
 ## Overview
 
-This site now has GDPR/PIPEDA-compliant cookie consent implemented. This document explains what was added and how to maintain it during redesigns.
+The website and the app ask before loading analytics. This explains how it works and how to keep it working during redesigns.
 
 ## What Was Added
 
 ### 1. Cookie Consent Script
 **Files:** `app-init.js` (website) and `app/app-init.js` (app)
 
-These are identical copies. The website and the app are served from separate folders, so each needs its own. **If you change one, copy it over the other.**
+These are identical copies. The website and the app are served from separate folders, so each needs its own. **If you change one, copy it over the other**, and raise the number after `app-init.js?v=` on every page, because browsers keep the file for a week.
 
 This JavaScript file handles:
 - Displaying the cookie consent banner to first-time visitors
@@ -24,6 +24,7 @@ The cookie consent script was added to **all HTML pages**:
 - ✅ `about.html` (about page)
 - ✅ `contact.html` (contact page)
 - ✅ `privacy.html` and `terms.html`
+- ✅ `404.html` (page for broken links)
 - ✅ `app/index.html` (habit tracker app)
 
 **Look for this in the `<head>` section:**
@@ -35,7 +36,7 @@ The cookie consent script was added to **all HTML pages**:
      DO NOT DELETE THIS SECTION DURING REDESIGNS!
      ...
      ═══════════════════════════════════════════════════════════════════════ -->
-<script src="app-init.js"></script>
+<script src="app-init.js?v=2"></script>
 <!-- ═══════════════════════════════════════════════════════════════════════
      END OF COOKIE CONSENT SECTION
      ═══════════════════════════════════════════════════════════════════════ -->
@@ -63,7 +64,7 @@ The cookie consent script was added to **all HTML pages**:
 
 ## Important: DO NOT DELETE During Redesigns!
 
-When you redesign the marketing site:
+When you redesign the website or the app:
 
 ### ✅ Keep These Files:
 - `app-init.js` - The consent logic
@@ -111,13 +112,17 @@ To test the cookie consent:
   - Purpose: Login authentication
   - Duration: Session (cleared when browser closes)
   - Cannot be disabled (app won't work)
+- **Keep Me Logged In** (`chainofdots_login`)
+  - Purpose: Staying logged in on a device
+  - Duration: 30 days from the last visit
+  - Only set if "Keep me logged in" is ticked. Turned off in Settings or by logging out
 
-### Optional Cookies (User Can Block):
+### Optional (Only After Consent):
 - **Umami Analytics**
   - Purpose: Privacy-focused website analytics
-  - No personal data collected
+  - No personal data collected, and no cookies
   - No advertising or tracking across sites
-  - User can opt-out via "Essential Only" button
+  - Never loads unless someone picks "Accept All"
 
 ## Compliance Status
 
@@ -133,13 +138,6 @@ If you accidentally delete the cookie consent:
 2. Re-add the `<script>` tag to all HTML files
 3. Look for the backup in `.git/` history
 
-## Future: Privacy Policy
+## Privacy Policy
 
-**TODO:** Create a privacy policy page that links from the footer. This should explain:
-- What data you collect (email, encrypted habits)
-- Why you collect it (app functionality)
-- Third parties (Umami, Brevo)
-- User rights (export, delete, opt-out)
-- Contact information
-
-The privacy policy page should be created separately.
+[privacy.html](../privacy.html) lists the same cookies. If you add or change one, update both.

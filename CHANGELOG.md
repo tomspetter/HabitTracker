@@ -5,6 +5,12 @@ All notable changes to ChainOfDots will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- The home page, About page and Privacy Policy match how the app works now
+- The README and other documentation are up to date, the quick reference is rewritten, and there are pictures of the celebrations and of editing habits
+
 ## [2.10.0] - 2026-12-30
 
 ### Added
