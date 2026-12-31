@@ -25,7 +25,7 @@ const TopBar = ({ page, onNavigate, onLogout }) => (
 
 const Footer = () => (
     <footer className="tk-footer">
-        <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.6.0</span>
+        <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.7.0</span>
         <span className="tk-links">
             <a href={`${SITE}privacy.html`}>Privacy</a>
             <a href={`${SITE}terms.html`}>Terms</a>
@@ -463,14 +463,20 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // Which days of the week a habit is for, like "1111100", Monday first. Its schedule is
 // a list of [from, days], oldest first, so new days never alter the past. The first
-// "from" is empty: since forever. No schedule means every day. security.php has the
-// same rules.
+// "from" is empty: since forever. No schedule means every day. A paused habit is one
+// with no days from some date on. security.php has the same rules.
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const EVERY_DAY = '1111111';
+const PAUSED = '0000000';
 
 const daysOn = (schedule, key) => (schedule || []).reduce((found, [from, days]) => (from <= key ? days : found), EVERY_DAY);
 
 const isDue = (habit, key) => !habit.schedule || daysOn(habit.schedule, key)[(new Date(`${key}T00:00:00Z`).getUTCDay() + 6) % 7] === '1';
+
+const isPaused = (habit) => !!habit.schedule && habit.schedule[habit.schedule.length - 1][1] === PAUSED;
+
+// The days a habit is for now, or was for before it was paused
+const chosenDays = (habit) => (habit.schedule || []).reduce((found, [, days]) => (days === PAUSED ? found : days), EVERY_DAY);
 
 const withDays = (schedule, from, days) => {
     const kept = (schedule || [['', EVERY_DAY]]).filter(([start]) => start < from);
@@ -478,21 +484,22 @@ const withDays = (schedule, from, days) => {
     return [...kept, [kept.length ? from : '', days]];
 };
 
+// Habits that aren't paused are due at least once a week
 const nextDueDay = (habits, todayKey) => {
-    let key = addDays(todayKey, 1);
-    while (!habits.some(h => isDue(h, key))) key = addDays(key, 1);
-    return key;
+    const week = Array.from({ length: 7 }, (_, i) => addDays(todayKey, i + 1));
+    return week.find(key => habits.some(h => isDue(h, key))) || week[0];
 };
 
 // "tomorrow", or the name of the day
 const whenIs = (key, todayKey) => (key === addDays(todayKey, 1) ? 'tomorrow' : `on ${formatDay(key, { weekday: 'long' })}`);
 
-// A chain carries on over days off, and a tick on one counts as a bonus. An unticked
+// A chain carries on over days off and pauses, and a tick on one counts as a bonus. An unticked
 // today doesn't break it until the day is over.
 const currentStreakOf = (habit, days = {}, todayKey) => {
+    const first = Object.keys(days).filter(key => days[key]).sort()[0];
     let key = days[todayKey] ? todayKey : addDays(todayKey, -1);
     let streak = 0;
-    while (days[key] || !isDue(habit, key)) {
+    while (key >= first && (days[key] || !isDue(habit, key))) {
         if (days[key]) streak++;
         key = addDays(key, -1);
     }
@@ -504,6 +511,17 @@ const joins = (habit, from, to) => {
     let key = addDays(from, 1);
     while (key < to && !isDue(habit, key)) key = addDays(key, 1);
     return key === to;
+};
+
+// Every day in a chain: ticked, or off or paused between two ticked days
+const chainDaysOf = (habit, days = {}) => {
+    const ticked = Object.keys(days).filter(key => days[key]).sort();
+    const found = new Set(ticked);
+    ticked.slice(1).forEach((key, i) => {
+        if (!joins(habit, ticked[i], key)) return;
+        for (let between = addDays(ticked[i], 1); between < key; between = addDays(between, 1)) found.add(between);
+    });
+    return found;
 };
 
 const longestStreakOf = (habit, days = {}, todayKey) => {
@@ -518,7 +536,8 @@ const longestStreakOf = (habit, days = {}, todayKey) => {
     return longest;
 };
 
-const MAX_HABITS = 6;
+const MAX_HABITS = 6; // at a time
+const MAX_KEPT = 30; // with paused ones, the same as on the server
 const HABIT_COLORS = [
     { name: 'Red', value: '#ff5146' },
     { name: 'Orange', value: '#ff9627' },
@@ -530,7 +549,14 @@ const HABIT_COLORS = [
 
 // Habits saved before colours could be chosen all carry the placeholder 'blue'.
 // Give those the colour of their position, without doubling up on a chosen one.
-const withColors = (habits) => {
+// Paused habits keep theirs, even if another habit uses it now.
+const withColors = (all) => {
+    const active = colorActive(all.filter(h => !isPaused(h)));
+    const palette = HABIT_COLORS.map(c => c.value);
+    return all.map((h, i) => (!isPaused(h) ? active.shift() : palette.includes(h.color) ? h : { ...h, color: palette[i % palette.length] }));
+};
+
+const colorActive = (habits) => {
     const palette = HABIT_COLORS.map(c => c.value);
     const used = new Set();
     const kept = habits.map(h => {
@@ -605,8 +631,9 @@ const HabitDialog = ({ mode, habits, habitData, todayKey, onSave, onClose }) => 
     const adding = mode === 'add';
     const before = React.useRef(habits).current; // the list may refresh while this is open
     const [draft, setDraft] = useState(() => {
-        if (!adding) return habits.map(h => ({ ...h, days: daysOn(h.schedule, todayKey) }));
-        const free = HABIT_COLORS.find(c => !habits.some(h => h.color === c.value)) || HABIT_COLORS[0];
+        if (!adding) return habits.map(h => ({ ...h, days: chosenDays(h), paused: isPaused(h) }));
+        // A colour no habit has, or else one that only a paused habit has
+        const free = HABIT_COLORS.find(c => !habits.some(h => h.color === c.value)) || HABIT_COLORS.find(c => !habits.some(h => h.color === c.value && !isPaused(h))) || HABIT_COLORS[0];
         return [{ id: newHabitId(), name: '', color: free.value, days: EVERY_DAY }];
     });
     const [paletteFor, setPaletteFor] = useState(adding ? draft[0].id : null);
@@ -623,6 +650,9 @@ const HabitDialog = ({ mode, habits, habitData, todayKey, onSave, onClose }) => 
 
     const kept = draft.filter(h => !h.removed);
     const removed = draft.filter(h => h.removed);
+    const active = draft.filter(h => !h.paused);
+    const paused = draft.filter(h => h.paused);
+    const full = active.filter(h => !h.removed).length >= MAX_HABITS;
     const missingName = kept.some(h => !h.name.trim());
 
     const update = (id, changes) => setDraft(draft.map(h => (h.id === id ? { ...h, ...changes } : h)));
@@ -630,15 +660,30 @@ const HabitDialog = ({ mode, habits, habitData, todayKey, onSave, onClose }) => 
     // Two habits never share a colour: picking a used one swaps them.
     const pickColor = (id, color) => {
         const old = draft.find(h => h.id === id).color;
-        setDraft(draft.map(h => (h.id === id ? { ...h, color } : h.color === color ? { ...h, color: old } : h)));
+        setDraft(draft.map(h => (h.id === id ? { ...h, color } : h.color === color && !h.paused ? { ...h, color: old } : h)));
+    };
+
+    const pause = (h, label) => {
+        focusAfter.current = [`tk-resume-${h.id}`, `tk-paused-title`];
+        setPaletteFor(null);
+        setSaid(`${label} will be paused when you save`);
+        update(h.id, { paused: true, name: h.name.trim() || before.find(b => b.id === h.id).name });
+    };
+
+    const resume = (h) => {
+        const taken = (color) => active.some(a => a.color === color);
+        const color = taken(h.color) ? HABIT_COLORS.map(c => c.value).find(c => !taken(c)) || h.color : h.color;
+        focusAfter.current = [`tk-pause-${h.id}`];
+        setSaid(`${h.name} will carry on when you save`);
+        update(h.id, { paused: false, color });
     };
 
     const move = (index, by) => {
-        const next = [...draft];
-        const [item] = next.splice(index, 1);
-        next.splice(index + by, 0, item);
+        const item = active[index];
+        const next = draft.filter(h => h !== item);
+        next.splice(next.indexOf(active[index + by]) + (by > 0 ? 1 : 0), 0, item);
         focusAfter.current = by < 0 ? [`tk-up-${item.id}`, `tk-down-${item.id}`] : [`tk-down-${item.id}`, `tk-up-${item.id}`];
-        setSaid(`${item.name.trim() || 'This habit'} is now ${index + by + 1} of ${draft.length}`);
+        setSaid(`${item.name.trim() || 'This habit'} is now ${index + by + 1} of ${active.length}`);
         setDraft(next);
     };
 
@@ -661,7 +706,10 @@ const HabitDialog = ({ mode, habits, habitData, todayKey, onSave, onClose }) => 
             const values = {};
             if (h.name.trim() !== old.name) values.name = h.name.trim();
             if (h.color !== old.color) values.color = h.color;
-            if (h.days !== daysOn(old.schedule, todayKey)) {
+            if (h.paused !== isPaused(old)) {
+                values.days = h.paused ? PAUSED : h.days;
+                values.from = todayKey;
+            } else if (!h.paused && h.days !== chosenDays(old)) {
                 values.days = h.days;
                 // From today on, or from the start if there is no past to protect
                 const ticks = habitData[h.id] || {};
@@ -677,26 +725,30 @@ const HabitDialog = ({ mode, habits, habitData, todayKey, onSave, onClose }) => 
 
     const tickedDays = (id) => Object.values(habitData[id] || {}).filter(Boolean).length;
     const colors = adding
-        ? HABIT_COLORS.filter(c => !habits.some(h => h.color === c.value))
+        ? HABIT_COLORS.filter(c => !habits.some(h => h.color === c.value && !isPaused(h)))
         : HABIT_COLORS;
+
+    const removedRow = (h) => (
+        <li key={h.id} className="tk-row tk-removed">
+            <p><strong>{h.name.trim() || 'this habit'}</strong> and its {plural(tickedDays(h.id), 'ticked day')} will be deleted for good when you save.</p>
+            <button type="button" id={`tk-keep-${h.id}`} className="tk-btn tk-line tk-small" onClick={() => { focusAfter.current = [`tk-delete-${h.id}`]; update(h.id, { removed: false }); }}>Keep it</button>
+        </li>
+    );
+
+    const deleteButton = (h, label) => (
+        <button type="button" id={`tk-delete-${h.id}`} aria-label={`Delete ${label}`} disabled={kept.length === 1} title={kept.length === 1 ? 'You need at least one habit' : 'Delete'} onClick={() => { focusAfter.current = [`tk-keep-${h.id}`]; setSaid(`${label} will be deleted when you save`); update(h.id, { removed: true }); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button>
+    );
 
     return (
         <dialog ref={dialogRef} className="tk-dialog" aria-labelledby="tk-dialog-title" onCancel={(e) => { e.preventDefault(); onClose(); }}>
             <form onSubmit={submit} noValidate>
                 <h2 id="tk-dialog-title">{adding ? 'Add a habit' : 'Edit habits'}</h2>
                 <ul className="tk-rows">
-                    {draft.map((h, index) => {
+                    {active.map((h, index) => {
                         const colorName = (HABIT_COLORS.find(c => c.value === h.color) || {}).name;
                         const label = h.name.trim() || 'this habit';
                         const invalid = showErrors && !h.removed && !h.name.trim();
-                        if (h.removed) {
-                            return (
-                                <li key={h.id} className="tk-row tk-removed">
-                                    <p><strong>{label}</strong> and its {plural(tickedDays(h.id), 'ticked day')} will be deleted for good when you save.</p>
-                                    <button type="button" id={`tk-keep-${h.id}`} className="tk-btn tk-line tk-small" onClick={() => { focusAfter.current = [`tk-delete-${h.id}`]; update(h.id, { removed: false }); }}>Keep it</button>
-                                </li>
-                            );
-                        }
+                        if (h.removed) return removedRow(h);
                         return (
                             <li key={h.id} className="tk-row" style={{ '--c': h.color }}>
                                 {!adding && (
@@ -710,8 +762,9 @@ const HabitDialog = ({ mode, habits, habitData, todayKey, onSave, onClose }) => 
                                 {!adding && (
                                     <div className="tk-tools">
                                         <button type="button" id={`tk-up-${h.id}`} aria-label={`Move ${label} up`} disabled={index === 0} onClick={() => move(index, -1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
-                                        <button type="button" id={`tk-down-${h.id}`} aria-label={`Move ${label} down`} disabled={index === draft.length - 1} onClick={() => move(index, 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
-                                        <button type="button" id={`tk-delete-${h.id}`} aria-label={`Delete ${label}`} disabled={kept.length === 1} title={kept.length === 1 ? 'You need at least one habit' : undefined} onClick={() => { focusAfter.current = [`tk-keep-${h.id}`]; setSaid(`${label} will be deleted when you save`); update(h.id, { removed: true }); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button>
+                                        <button type="button" id={`tk-down-${h.id}`} aria-label={`Move ${label} down`} disabled={index === active.length - 1} onClick={() => move(index, 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+                                        <button type="button" id={`tk-pause-${h.id}`} aria-label={`Pause ${label}`} title="Pause" onClick={() => pause(h, label)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" /></svg></button>
+                                        {deleteButton(h, label)}
                                     </div>
                                 )}
                                 {paletteFor === h.id && (
@@ -727,7 +780,22 @@ const HabitDialog = ({ mode, habits, habitData, todayKey, onSave, onClose }) => 
                         );
                     })}
                 </ul>
-                {!adding && <p className="tk-hint">Days off don’t break a chain. Changing the days doesn’t alter the days before today.</p>}
+                {!adding && active.length > 0 && <p className="tk-hint">Days off don’t break a chain. Changing the days doesn’t alter the days before today.</p>}
+                {!adding && paused.length > 0 && (
+                    <section className="tk-paused" aria-labelledby="tk-paused-title">
+                        <h3 id="tk-paused-title" tabIndex={-1}>Paused</h3>
+                        <p>Their dots and chains are kept, and carry on when you resume.{full && ` You can have ${MAX_HABITS} habits at a time, so pause or delete one to bring another back.`}</p>
+                        <ul className="tk-rows">
+                            {paused.map(h => (h.removed ? removedRow(h) : (
+                                <li key={h.id} className="tk-row" style={{ '--c': h.color }}>
+                                    <strong>{h.name}</strong>
+                                    <button type="button" id={`tk-resume-${h.id}`} className="tk-btn tk-line tk-small" aria-label={`Resume ${h.name}`} disabled={full} onClick={() => resume(h)}>Resume</button>
+                                    <div className="tk-tools">{deleteButton(h, h.name)}</div>
+                                </li>
+                            )))}
+                        </ul>
+                    </section>
+                )}
                 <p className="tk-hidden" role="status">{said}</p>
                 <div className="tk-dialog-actions">
                     <button type="button" className="tk-btn tk-line" onClick={onClose}>Cancel</button>
@@ -893,9 +961,17 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
 
     const day = openDay || todayKey;
     const isToday = day === todayKey;
-    const picked = habits.length === 1 ? habits[0] : habits.find(h => h.id === pickedId) || null;
+    const active = habits.filter(h => !isPaused(h));
+    const paused = habits.filter(isPaused);
+    const picked = habits.find(h => h.id === pickedId) || (habits.length === 1 ? habits[0] : null);
     const months = React.useMemo(() => buildMonths(todayKey), [todayKey]);
     const done = (habit, key) => !!(habitData[habit.id] || {})[key];
+
+    // Each day shows the habits that weren't paused on it, so pausing one never
+    // changes how earlier days look.
+    const habitsOn = (key) => (key === todayKey ? active : habits.filter(h => daysOn(h.schedule, key) !== PAUSED || done(h, key)));
+    const shown = habitsOn(day);
+    const chainDays = React.useMemo(() => (picked ? chainDaysOf(picked, habitData[picked.id]) : null), [picked, habitData]);
 
     // Until the first tick, say how it works. After it, say what comes next.
     const ticks = countDays(habitData);
@@ -905,17 +981,18 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
     const hadHabits = React.useRef(habits.length > 0 || loadState !== 'ready');
     useEffect(() => {
         if (loadState !== 'ready') return;
-        if (!hadHabits.current && habits.length > 0) document.querySelector('.tk-dab').focus({ preventScroll: true });
+        if (!hadHabits.current && active.length > 0) document.querySelector('.tk-dab').focus({ preventScroll: true });
         hadHabits.current = habits.length > 0;
     }, [habits.length > 0, loadState]);
 
     // A day off only counts if it was ticked anyway
-    const counted = (key) => habits.filter(h => isDue(h, key) || done(h, key));
+    const counted = (key) => habitsOn(key).filter(h => isDue(h, key) || done(h, key));
     const total = counted(day).length;
-    const doneCount = habits.filter(h => done(h, day)).length;
+    const doneCount = shown.filter(h => done(h, day)).length;
     const left = total - doneCount;
-    const next = habits.length ? whenIs(nextDueDay(habits, todayKey), todayKey) : '';
-    const status = !total ? (isToday ? `A day off. See you ${next}!` : 'A day off.')
+    const next = whenIs(nextDueDay(active, todayKey), todayKey);
+    const status = isToday && !active.length ? 'Everything is paused. Come back when you’re ready.'
+        : !total ? (isToday ? `A day off. See you ${next}!` : 'A day off.')
         : !isToday ? `${doneCount} of ${plural(total, 'habit')} done.`
         : !left ? `All linked up. See you ${next}!`
         : total === 1 ? '1 habit left today' : `${left} of ${total} habits left today`;
@@ -928,8 +1005,10 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
     };
 
     const wheel = (key) => {
-        const slice = 100 / habits.length;
-        return `conic-gradient(${habits.map((h, i) => `${done(h, key) ? h.color : isDue(h, key) ? 'var(--empty)' : 'var(--rest)'} ${i * slice}% ${(i + 1) * slice}%`).join(', ')})`;
+        const list = habitsOn(key);
+        if (!list.length) return 'var(--rest)';
+        const slice = 100 / list.length;
+        return `conic-gradient(${list.map((h, i) => `${done(h, key) ? h.color : isDue(h, key) ? 'var(--empty)' : 'var(--rest)'} ${i * slice}% ${(i + 1) * slice}%`).join(', ')})`;
     };
 
     const summary = () => {
@@ -972,31 +1051,21 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
         }
     };
 
-    // Days in a chain: ticked, or off with a ticked day on both sides
-    const inChain = (habit, key) => {
-        if (done(habit, key)) return true;
-        let before = key;
-        let after = key;
-        while (!done(habit, before) && !isDue(habit, before)) before = addDays(before, -1);
-        while (!done(habit, after) && !isDue(habit, after) && after < todayKey) after = addDays(after, 1);
-        return done(habit, before) && done(habit, after);
-    };
-
     const dayButton = ({ key, left: atLeft, right: atRight }, lead, index) => {
         const place = index === 0 ? { gridColumnStart: lead + 1 } : {};
         if (key > todayKey) return <span key={key} className="tk-day tk-off" style={place} />;
         const on = picked && done(picked, key);
         const names = ['tk-day'];
-        const linked = picked && inChain(picked, key);
-        if (linked && key < todayKey && inChain(picked, addDays(key, 1))) {
+        const linked = picked && chainDays.has(key);
+        if (linked && key < todayKey && chainDays.has(addDays(key, 1))) {
             names.push(atRight ? 'tk-next tk-end' : 'tk-next');
             if (!on || !done(picked, addDays(key, 1))) names.push('tk-thin');
         }
-        if (linked && atLeft && inChain(picked, addDays(key, -1))) names.push(on && done(picked, addDays(key, -1)) ? 'tk-prev' : 'tk-prev tk-thin-prev');
+        if (linked && atLeft && chainDays.has(addDays(key, -1))) names.push(on && done(picked, addDays(key, -1)) ? 'tk-prev' : 'tk-prev tk-thin-prev');
         if (picked && !on) names.push(linked ? 'tk-over' : isDue(picked, key) ? 'tk-miss' : 'tk-miss tk-rest');
         const expected = counted(key).length;
-        const what = picked ? (on ? 'done' : isDue(picked, key) ? 'not done' : 'day off')
-            : expected ? `${habits.filter(h => done(h, key)).length} of ${expected} done` : 'day off';
+        const what = picked ? (on ? 'done' : isDue(picked, key) ? 'not done' : daysOn(picked.schedule, key) === PAUSED ? 'paused' : 'day off')
+            : expected ? `${habitsOn(key).filter(h => done(h, key)).length} of ${expected} done` : 'day off';
         return (
             <button
                 key={key}
@@ -1043,11 +1112,11 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                         {ready && habits.length === 0 && <FirstHabit onSave={onSaveHabits} />}
                         {ready && habits.length > 0 && (
                             <React.Fragment>
-                                {ticks === 0 && isToday && <p className="tk-how">{habits.length === 1 ? 'Done it today? Tap the circle.' : 'Done one today? Tap its circle.'}</p>}
-                                <ul className={`tk-dabs${habits.length > 4 ? ' tk-many' : ''}${habits.length === 1 ? ' tk-one' : ''}`} style={{ '--n': habits.length }}>
-                                    {habits.map((habit, i) => {
+                                {ticks === 0 && isToday && active.length > 0 && <p className="tk-how">{active.length === 1 ? 'Done it today? Tap the circle.' : 'Done one today? Tap its circle.'}</p>}
+                                {shown.length > 0 && <ul className={`tk-dabs${shown.length > 4 ? ' tk-many' : ''}${shown.length === 1 ? ' tk-one' : ''}`} style={{ '--n': Math.min(shown.length, MAX_HABITS) }}>
+                                    {shown.map((habit, i) => {
                                         const on = done(habit, day);
-                                        const next = habits[i + 1];
+                                        const next = (i + 1) % MAX_HABITS ? shown[i + 1] : null; // a new row starts after six
                                         return (
                                             <li key={habit.id} className={on && next && done(next, day) ? 'tk-linked' : ''} style={{ '--c': habit.color, '--next': next ? next.color : habit.color }}>
                                                 <button type="button" className={`tk-dab${isDue(habit, day) ? '' : ' tk-dab-off'}`} aria-pressed={on} aria-label={`${habit.name}, done ${isToday ? 'today' : longDay(day)}`} onClick={() => onToggle(habit.id, day)}>
@@ -1058,7 +1127,7 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                                             </li>
                                         );
                                     })}
-                                </ul>
+                                </ul>}
                                 <div className={firstTickToday ? 'tk-next-up' : undefined}>
                                     <div role="status">
                                         {firstTickToday && (
@@ -1081,9 +1150,10 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                                     )}
                                 </div>
                                 <div className="tk-actions">
-                                    {habits.length < MAX_HABITS && <button type="button" className="tk-btn tk-line" onClick={() => setDialog('add')}>Add a habit</button>}
+                                    {active.length < MAX_HABITS && habits.length < MAX_KEPT && <button type="button" className="tk-btn tk-line" onClick={() => setDialog('add')}>Add a habit</button>}
                                     <button type="button" className="tk-btn tk-line" onClick={() => setDialog('edit')}>Edit habits</button>
                                 </div>
+                                {paused.length > 0 && isToday && <p className="tk-paused-note">Paused: {paused.map(h => h.name).join(', ')}. Resume in “Edit habits”.</p>}
                             </React.Fragment>
                         )}
                     </div>
@@ -1093,10 +1163,10 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                         <h2 id="tk-year-title">Your year of dots</h2>
                         <div className="tk-pick" role="group" aria-label="Show habits">
                             {habits.length > 1 && (
-                                <button type="button" aria-pressed={!picked} style={{ '--c': `conic-gradient(${habits.map((h, i) => `${h.color} ${i * 100 / habits.length}% ${(i + 1) * 100 / habits.length}%`).join(', ')})` }} onClick={(e) => pickHabit(e, null)}>All habits</button>
+                                <button type="button" aria-pressed={!picked} style={{ '--c': `conic-gradient(${(active.length ? active : paused).map((h, i, all) => `${h.color} ${i * 100 / all.length}% ${(i + 1) * 100 / all.length}%`).join(', ')})` }} onClick={(e) => pickHabit(e, null)}>All habits</button>
                             )}
-                            {habits.map(h => (
-                                <button key={h.id} type="button" aria-pressed={picked === h} style={{ '--c': h.color }} onClick={(e) => pickHabit(e, h.id)}>{h.name}</button>
+                            {[...active, ...paused].map(h => (
+                                <button key={h.id} type="button" aria-pressed={picked === h} style={{ '--c': h.color }} onClick={(e) => pickHabit(e, h.id)}>{h.name}{isPaused(h) && ' (paused)'}</button>
                             ))}
                         </div>
                         <div className="tk-months" ref={monthsRef} onKeyDown={moveFocus}>
@@ -1136,7 +1206,7 @@ const Statistics = ({ habits, habitData, loadState, onRetryLoad, onNavigate, onL
     const [length, setLength] = useState(30);
     const todayKey = localDayKey();
     const keys = Array.from({ length }, (_, i) => addDays(todayKey, -i)); // today counts as one of the days
-    const rows = habits.map(h => {
+    const rows = [...habits.filter(h => !isPaused(h)), ...habits.filter(isPaused)].map(h => {
         const days = habitData[h.id] || {};
         const due = keys.filter(key => isDue(h, key));
         const done = due.filter(key => days[key]).length;
@@ -1153,8 +1223,9 @@ const Statistics = ({ habits, habitData, loadState, onRetryLoad, onNavigate, onL
     const extra = rows.reduce((sum, r) => sum + r.extra, 0);
     const due = rows.reduce((sum, r) => sum + r.due, 0);
     const percent = due ? Math.round(done / due * 100) : 0;
-    const top = Math.max(0, ...rows.map(r => r.share));
-    const strongest = rows.filter(r => r.share === top);
+    const going = rows.filter(r => !isPaused(r));
+    const top = Math.max(0, ...going.map(r => r.share));
+    const strongest = going.filter(r => r.share === top);
     const ready = loadState === 'ready';
 
     return (
@@ -1166,7 +1237,7 @@ const Statistics = ({ habits, habitData, loadState, onRetryLoad, onNavigate, onL
                     {ready && rows.length > 0 && (
                         <p aria-live="polite">
                             {plural(done + extra, 'dot')} filled in, {percent}% of what you set out to do.
-                            {rows.length > 1 && top > 0 && strongest.length === 1 && ` ${strongest[0].name} is your strongest.`}
+                            {going.length > 1 && top > 0 && strongest.length === 1 && ` ${strongest[0].name} is your strongest.`}
                         </p>
                     )}
                     <div className="tk-periods" role="group" aria-label="Time period">
@@ -1186,7 +1257,7 @@ const Statistics = ({ habits, habitData, loadState, onRetryLoad, onNavigate, onL
                         <ul className="tk-bars">
                             {rows.map(r => (
                                 <li key={r.id} style={{ '--c': r.color }}>
-                                    <div className="tk-bar-top"><h2>{r.name}</h2><strong>{Math.round(r.share * 100)}%</strong></div>
+                                    <div className="tk-bar-top"><h2>{r.name}{isPaused(r) && ' (paused)'}</h2><strong>{r.due ? `${Math.round(r.share * 100)}%` : '–'}</strong></div>
                                     <div className="tk-bar"><i style={{ width: `${r.share * 100}%` }} /></div>
                                     <dl>
                                         <div><dt>Done</dt><dd>{r.done} of {plural(r.due, 'day')}{r.extra > 0 && `, plus ${r.extra}`}</dd></div>
@@ -1253,8 +1324,14 @@ const readBackup = async (file) => {
 
     const goodHabits = habits.length > 0 && habits.every(h => h && h.id && typeof h.name === 'string' && h.name.trim());
     const goodDates = Object.values(habitData).every(days => days && typeof days === 'object' && Object.keys(days).every(key => /^\d{4}-\d{2}-\d{2}$/.test(key)));
-    if (!goodHabits || !goodDates) throw wrongFile;
-    if (habits.length > MAX_HABITS) throw new Error(`This file has ${habits.length} habits, and the limit is ${MAX_HABITS}.`);
+    const goodDays = habits.every(({ schedule }) => !schedule || (Array.isArray(schedule) && schedule.length > 0 && schedule.every(part => Array.isArray(part) && typeof part[0] === 'string' && /^[01]{7}$/.test(part[1]))));
+    if (!goodHabits || !goodDates || !goodDays) throw wrongFile;
+    if (file.name.toLowerCase().endsWith('.csv')) {
+        // CSV doesn't say which habits were paused, but puts those last
+        habits = habits.map((h, i) => (i < MAX_HABITS ? h : { ...h, schedule: withDays(null, localDayKey(), PAUSED) }));
+    }
+    const going = habits.filter(h => !isPaused(h)).length;
+    if (going > MAX_HABITS || habits.length > MAX_KEPT) throw new Error(`This file has ${going} habits, and the limit is ${MAX_HABITS}.`);
     return { habits: withColors(habits), habitData };
 };
 
@@ -1408,7 +1485,7 @@ const Settings = ({ email, kept, onKept, csrfToken, habits, habitData, loadState
                     <div><h2>Your data</h2></div>
                     <div>
                         <h3>Download a copy</h3>
-                        <p>JSON keeps everything, including colors and chosen days, so it’s the best backup. CSV opens in a spreadsheet.</p>
+                        <p>JSON keeps everything, including colors, chosen days and pauses, so it’s the best backup. CSV opens in a spreadsheet.</p>
                         <div className="tk-row">
                             <button type="button" className="tk-btn" onClick={() => download('json')}>Download JSON</button>
                             <button type="button" className="tk-btn tk-line" onClick={() => download('csv')}>Download CSV</button>
@@ -1436,7 +1513,7 @@ const Settings = ({ email, kept, onKept, csrfToken, habits, habitData, loadState
 
             {backup && (
                 <ConfirmDialog title="Replace your habits?" action="Replace my habits" busyLabel="Replacing…" danger={habits.length > 0} onConfirm={restore} onClose={() => setBackup(null)}>
-                    <p>This file has {plural(backup.habits.length, 'habit')} and {plural(countDays(backup.habitData), 'ticked day')}: {backup.habits.map(h => h.name).join(', ')}.</p>
+                    <p>This file has {plural(backup.habits.length, 'habit')} and {plural(countDays(backup.habitData), 'ticked day')}: {backup.habits.map(h => h.name + (isPaused(h) ? ' (paused)' : '')).join(', ')}.</p>
                     {habits.length > 0 && <p>Your current {plural(habits.length, 'habit')} and {plural(countDays(habitData), 'ticked day')} will be deleted for good.</p>}
                 </ConfirmDialog>
             )}

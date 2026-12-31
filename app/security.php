@@ -374,10 +374,11 @@ function habitColorProblem($color) {
 // The days of the week a habit is for are written like "1111100", Monday first. A habit's
 // schedule is a list of [from, days], oldest first, so a change never alters the days
 // before it. The first one's "from" is empty: since forever. No schedule means every day.
+// A paused habit's last days are "0000000".
 const EVERY_DAY = '1111111';
 
 function habitDaysProblem($days) {
-    return is_string($days) && preg_match('/^(?=.*1)[01]{7}$/D', $days) ? null : 'Invalid days';
+    return is_string($days) && preg_match('/^[01]{7}$/D', $days) ? null : 'Invalid days';
 }
 
 function scheduleProblem($schedule) {
@@ -412,6 +413,10 @@ function withDays($schedule, $from, $days) {
         $schedule[0][0] = '';
     }
     return $schedule;
+}
+
+function isPaused($schedule) {
+    return $schedule && strpos(end($schedule)[1], '1') === false;
 }
 
 function isDueOn($schedule, $date) {

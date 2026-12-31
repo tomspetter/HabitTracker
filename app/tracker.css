@@ -169,6 +169,13 @@
 .tk .tk-week p:not(:empty) { margin-top: 4px; }
 .tk .tk-week-title { flex-basis: 100%; margin-top: 8px; color: var(--soft); }
 .tk-rows + .tk-hint { margin-top: 18px; }
+.tk-paused { margin-top: 26px; padding: 20px; border-radius: 22px; background: var(--page); }
+.tk .tk-paused h3 { font-size: 1.25rem; font-weight: 750; }
+.tk .tk-paused h3:focus { outline: none; }
+.tk .tk-paused > p { margin: 4px 0 14px; color: var(--soft); }
+.tk-paused .tk-row > strong { flex: 1 1 100px; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+.tk-paused .tk-row > strong::before { content: ''; display: inline-block; width: 18px; height: 18px; margin-right: 10px; border-radius: 50%; background: var(--c); vertical-align: -3px; }
+.tk .tk-paused-note { margin: 18px 12px 0; text-align: center; color: var(--soft); overflow-wrap: anywhere; }
 .tk-removed { justify-content: space-between; padding: 14px 16px; border-radius: 16px; background: #fdeceb; }
 .tk-removed p { flex: 1 1 220px; overflow-wrap: anywhere; }
 .tk-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 28px; }
@@ -287,7 +294,7 @@
   .tk-dab[aria-pressed=true] svg { stroke: HighlightText; }
   .tk-dab[aria-pressed=false] svg { stroke: GrayText; }
   .tk-tools svg { stroke: currentColor; }
-  .tk-week i, .tk-week-next::after, .tk-day, .tk-swatch, .tk-palette button, .tk-pick button::before, .tk-bar, .tk-bar i, .tk-steps i { forced-color-adjust: none; }
+  .tk-paused strong::before, .tk-week i, .tk-week-next::after, .tk-day, .tk-swatch, .tk-palette button, .tk-pick button::before, .tk-bar, .tk-bar i, .tk-steps i { forced-color-adjust: none; }
   .tk .tk-day[aria-pressed=true], .tk .tk-day:focus-visible, .tk .tk-palette [aria-pressed=true] { outline: 3px solid CanvasText; outline-offset: 2px; }
   .tk .tk-day:focus-visible { outline-color: Highlight; }
   .tk-miss::before { background: GrayText; }

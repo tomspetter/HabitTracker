@@ -329,7 +329,10 @@ if ($action === 'export') {
         };
 
         if ($format === 'csv') {
-            // Export as CSV
+            // Export as CSV, with paused habits last. Restoring one keeps the first six
+            // active, because CSV has no room for pauses.
+            $paused = array_filter($decryptedHabits, function ($habit) { return isPaused($habit['schedule']); });
+            $decryptedHabits = array_merge(array_diff_key($decryptedHabits, $paused), $paused);
             $csvData = [];
             $csvData[] = ['Habit ID', 'Habit Name', 'Date', 'Completed'];
 
