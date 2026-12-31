@@ -25,7 +25,7 @@ const TopBar = ({ page, onNavigate, onLogout }) => (
 
 const Footer = () => (
     <footer className="tk-footer">
-        <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.9.0</span>
+        <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.10.0</span>
         <span className="tk-links">
             <a href={`${SITE}privacy.html`}>Privacy</a>
             <a href={`${SITE}terms.html`}>Terms</a>
@@ -541,6 +541,18 @@ const longestStreakOf = (habit, days = {}, todayKey) => {
     return longest;
 };
 
+// Chains worth celebrating, longest first. Confetti comes out for that many seconds, and
+// more power throws it higher and wider. A year's worth fills the whole screen.
+const MILESTONES = [
+    { length: 365, pieces: 320, seconds: 4.5, power: 2, fillScreen: true, note: 'A whole year of dots, all linked. What an incredible thing to have done.' },
+    { length: 100, pieces: 260, seconds: 3, power: 1.7, note: 'One hundred dots, all linked. That’s something to be proud of.' },
+    { length: 30, pieces: 80, seconds: 1.4, power: 1, note: 'That takes some doing. Look how far you’ve come in your year below.' },
+    { length: 7, pieces: 50, seconds: 1.4, power: 1, note: 'You’re off to a great start.' }
+];
+const milestoneAt = (n) => MILESTONES.find(m => m.length === n);
+
+const listNames = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
 const MAX_HABITS = 6; // at a time
 const MAX_KEPT = 30; // with paused ones, the same as on the server
 const HABIT_COLORS = [
@@ -945,6 +957,114 @@ const buildMonths = (lastKey) => {
     });
 };
 
+const isCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Confetti, drawn on one canvas over the page so that hundreds of pieces stay smooth.
+const confetti = { pieces: [], canvas: null, last: 0, scroll: 0 };
+
+const stopConfetti = (habitId) => {
+    confetti.pieces = habitId === undefined ? [] : confetti.pieces.filter(p => p.habitId !== habitId);
+};
+
+const between = (low, high) => low + Math.random() * (high - low);
+
+const drawConfetti = (now) => {
+    const { canvas } = confetti;
+    if (!confetti.pieces.length) {
+        canvas.remove();
+        confetti.canvas = null;
+        return;
+    }
+    const wide = document.documentElement.clientWidth;
+    const high = window.innerHeight;
+    const sharp = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(wide * sharp) || canvas.height !== Math.round(high * sharp)) {
+        canvas.width = Math.round(wide * sharp);
+        canvas.height = Math.round(high * sharp);
+    }
+    const passed = Math.min((now - confetti.last) / 1000, 0.05); // no leaps after a pause
+    const scrolled = window.scrollY - confetti.scroll;
+    confetti.last = now;
+    confetti.scroll = window.scrollY;
+
+    const draw = canvas.getContext('2d');
+    draw.setTransform(sharp, 0, 0, sharp, 0, 0);
+    draw.clearRect(0, 0, wide, high);
+    confetti.pieces = confetti.pieces.filter(p => {
+        p.wait -= passed;
+        if (p.wait > 0) return true;
+        if (p.x === undefined) Object.assign(p, p.from(wide, high));
+        else p.y -= scrolled;
+        p.age += passed;
+        p.speedY = Math.min(p.speedY + p.gravity * passed, p.gravity * 0.9); // thrown up, then falls, but not ever faster
+        p.x += (p.speedX + Math.sin(p.age * 4 + p.turn) * 18) * passed;
+        p.y += p.speedY * passed;
+        const fade = Math.min(1, (p.life - p.age) * 3);
+        if (fade <= 0 || p.y > high + 30) return false;
+
+        draw.save();
+        draw.globalAlpha = fade;
+        draw.fillStyle = p.color;
+        draw.translate(p.x, p.y);
+        if (p.strip) {
+            draw.rotate(p.turn + p.age * p.spin);
+            draw.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(p.age * 5 + p.turn))); // flutters
+            draw.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        } else {
+            draw.beginPath();
+            draw.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+            draw.fill();
+        }
+        draw.restore();
+        return true;
+    });
+    requestAnimationFrame(drawConfetti);
+};
+
+const throwConfetti = (circle, habitId, { pieces, seconds, power, fillScreen }) => {
+    if (isCalm()) return;
+    const unit = circle.offsetWidth; // everything is thrown in proportion to the circle
+    const gravity = unit * 2.4;
+    const add = (count, wait, over, life, from) => {
+        for (let i = 0; i < count; i++) {
+            confetti.pieces.push({
+                habitId, gravity, from, age: 0,
+                wait: wait + (i / count) * over,
+                life: between(life, life + 0.8),
+                color: HABIT_COLORS[Math.floor(Math.random() * HABIT_COLORS.length)].value,
+                size: between(9, 17) * (power > 1 ? 1.2 : 1),
+                strip: i % 3 === 0,
+                turn: between(0, 6.3),
+                spin: between(-6, 6)
+            });
+        }
+    };
+    const thrown = (height) => -Math.sqrt(2 * gravity * height); // the speed that reaches this high
+
+    // A fountain out of the middle of the circle
+    add(pieces, 0, seconds, power > 1 ? 4.5 : 2.2, () => {
+        const box = circle.getBoundingClientRect();
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2, speedX: between(-0.6, 0.6) * unit * power, speedY: thrown(between(0.9, 1.7) * unit * power) };
+    });
+    if (fillScreen) {
+        // One from each bottom corner, then a shower from the top
+        [0, 1].forEach(side => add(110, 0.6, 3, 6, (wide, high) => (
+            { x: side * wide, y: high, speedX: (side ? -1 : 1) * between(0.05, 0.3) * wide, speedY: thrown(between(0.5, 1) * high) }
+        )));
+        add(Math.min(Math.max(Math.round(window.innerWidth / 3), 160), 500), 2, 5, 9, (wide) => ({ x: between(0, wide), y: -20, speedX: between(-20, 20), speedY: gravity * 0.3 }));
+    }
+
+    if (!confetti.canvas) {
+        confetti.canvas = document.createElement('canvas');
+        confetti.canvas.className = 'tk-confetti';
+        confetti.canvas.setAttribute('aria-hidden', 'true');
+        document.body.append(confetti.canvas);
+        confetti.last = performance.now();
+        confetti.scroll = window.scrollY;
+        requestAnimationFrame(drawConfetti);
+    }
+};
+
 const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggle, onSaveHabits, onRetryLoad, onRetrySave, onNavigate, onLogout }) => {
     const [todayKey, setTodayKey] = useState(localDayKey());
     const [openDay, setOpenDay] = useState(null); // null means today
@@ -997,6 +1117,22 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
     const ticks = countDays(habitData);
     const firstTickToday = ticks === 1 && habits.some(h => done(h, todayKey));
 
+    // Chains that today's tick brought to a milestone. The words stay until tomorrow.
+    const reached = (habit) => done(habit, todayKey) && !!milestoneAt(currentStreakOf(habit, habitData[habit.id], todayKey));
+    const cheers = !isToday ? [] : MILESTONES
+        .map(m => ({ ...m, names: active.filter(h => reached(h) && currentStreakOf(h, habitData[h.id], todayKey) === m.length).map(h => h.name) }))
+        .filter(m => m.names.length > 0);
+
+    useEffect(() => () => stopConfetti(), []); // when leaving the tracker
+
+    const tick = (habit, circle) => {
+        const days = { ...habitData[habit.id], [day]: !done(habit, day) };
+        const milestone = isToday && days[day] && milestoneAt(currentStreakOf(habit, days, todayKey));
+        stopConfetti(habit.id);
+        if (milestone) throwConfetti(circle, habit.id, milestone);
+        onToggle(habit.id, day);
+    };
+
     // The first habit replaces its form, so move on to its circle.
     const hadHabits = React.useRef(habits.length > 0 || loadState !== 'ready');
     useEffect(() => {
@@ -1044,8 +1180,6 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
         return `${plural(full, 'day')} ${when} with every habit done.`;
     };
 
-    const isCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
     // On phones the names and the years are swipeable rows: bring the chosen one into view.
     const showInRow = (button) => {
         const row = button.parentElement;
@@ -1060,6 +1194,7 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
 
     const openPastDay = (key) => {
         setOpenDay(key === todayKey ? null : key);
+        stopConfetti();
         setFocusKey(key);
         focusTitle(); // reads out the day that opened
         window.scrollTo({ top: 0, behavior: isCalm() ? 'auto' : 'smooth' });
@@ -1148,16 +1283,16 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                                         const next = (i + 1) % MAX_HABITS ? shown[i + 1] : null; // a new row starts after six
                                         return (
                                             <li key={habit.id} className={on && next && done(next, day) ? 'tk-linked' : ''} style={{ '--c': habit.color, '--next': next ? next.color : habit.color }}>
-                                                <button type="button" className={`tk-dab${isDue(habit, day) ? '' : ' tk-dab-off'}`} aria-pressed={on} aria-disabled={locked || undefined} aria-label={`${habit.name}, done ${isToday ? 'today' : longDay(day)}`} onClick={() => !locked && onToggle(habit.id, day)}>
+                                                <button type="button" className={`tk-dab${isDue(habit, day) ? '' : ' tk-dab-off'}`} aria-pressed={on} aria-disabled={locked || undefined} aria-label={`${habit.name}, done ${isToday ? 'today' : longDay(day)}`} onClick={(e) => !locked && tick(habit, e.currentTarget)}>
                                                     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 17l7 7L26 9" /></svg>
                                                 </button>
                                                 <h2>{habit.name}</h2>
-                                                <p>{streakText(habit)}</p>
+                                                <p className={isToday && reached(habit) ? 'tk-reached' : undefined}>{streakText(habit)}</p>
                                             </li>
                                         );
                                     })}
                                 </ul>}
-                                <div className={firstTickToday ? 'tk-next-up' : undefined}>
+                                <div className={firstTickToday || cheers.length ? 'tk-next-up' : undefined}>
                                     <div role="status">
                                         {firstTickToday && (
                                             <React.Fragment>
@@ -1165,6 +1300,12 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                                                 <p>Come back {next} to link the next one. Did it yesterday too? Pick that day in the year below and tick it.</p>
                                             </React.Fragment>
                                         )}
+                                        {cheers.map(m => (
+                                            <div key={m.length} className={`tk-cheer${m.length >= 365 ? ' tk-cheer-year' : m.length >= 100 ? ' tk-cheer-big' : ''}`}>
+                                                <h2>{listNames(m.names)}: {m.length} in a row!</h2>
+                                                <p>{m.note}</p>
+                                            </div>
+                                        ))}
                                     </div>
                                     {firstTickToday && (
                                         <React.Fragment>
@@ -1588,7 +1729,7 @@ const HabitTracker = () => {
                     setEmail(data.user.email);
                     setCsrfToken(data.csrf_token);
                     setKept(data.kept);
-                    await loadData();
+                    await loadData(data.user.email);
                 }
             } catch (err) {
                 console.error('Auth check failed:', err);
@@ -1670,7 +1811,12 @@ const HabitTracker = () => {
         }
     };
 
-    const loadData = () => inTurn(() => load(false));
+    // Whose habits to expect is noted right away: a fast answer can arrive before the
+    // screen has caught up, and would be taken for another account's.
+    const loadData = (user) => {
+        latest.current = { ...latest.current, email: user };
+        return inTurn(() => load(false));
+    };
 
     const send = async () => {
         let behind = false;
@@ -1790,7 +1936,7 @@ const HabitTracker = () => {
         setCsrfToken(token);
         setCurrentPage('tracker');
         setLoadState('loading');
-        loadData();
+        loadData(user);
     };
 
     // Name the browser tab after the screen, and move to its heading when it
@@ -1819,7 +1965,7 @@ const HabitTracker = () => {
         return <LoginScreen onLogin={handleLogin} notice={notice} />;
     }
 
-    const retryLoad = () => { setLoadState('loading'); loadData(); };
+    const retryLoad = () => { setLoadState('loading'); loadData(email); };
     const shared = { habits, habitData, loadState, onRetryLoad: retryLoad, onNavigate: handleNavigate, onLogout: logout };
 
     if (currentPage === 'statistics') return <Statistics {...shared} />;
@@ -1833,7 +1979,7 @@ const HabitTracker = () => {
                 onKept={(keep, token) => { setKept(keep); setCsrfToken(token); }}
                 csrfToken={csrfToken}
                 onSaveNow={saveNow}
-                onReload={() => { pending.current = []; return loadData(); }} // the restored file replaces everything
+                onReload={() => { pending.current = []; return loadData(email); }} // the restored file replaces everything
                 onDeleted={() => { setNotice('Your account and all its data have been deleted.'); clearSession(); }}
             />
         );

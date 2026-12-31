@@ -5,6 +5,14 @@ All notable changes to ChainOfDots will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] - 2026-12-30
+
+### Added
+- A celebration when a chain reaches 7, 30, 100 or 365: confetti fountains out of the circle, with much more for 100 and a whole screen of it for 365, and a few words stay until the end of the day. There's no confetti for people who ask their device for less motion
+
+### Fixed
+- Very rarely, the app could stay on "Loading your habits…" if the server answered before the page was ready for it
+
 ## [2.9.0] - 2026-12-30
 
 ### Changed

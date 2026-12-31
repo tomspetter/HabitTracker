@@ -79,6 +79,9 @@
 .tk-dabs p { color: var(--soft); padding: 0 8px; }
 .tk-many h2 { font-size: 1.3rem; }
 .tk-many .tk-dab { border-width: 11px; }
+.tk .tk-reached { color: var(--ink); font-weight: 750; }
+/* Confetti for a chain of 7, 30, 100 or 365 is drawn on this, over everything */
+.tk-confetti { position: fixed; z-index: 50; left: 0; top: 0; width: 100%; height: 100vh; height: 100dvh; pointer-events: none; }
 .tk-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 34px; }
 
 .tk .tk-locked { margin: -14px 12px 24px; text-align: center; color: var(--soft); }
@@ -88,7 +91,13 @@
 .tk-next-up { max-width: 34em; margin: 32px auto 0; padding: 22px 24px; border-radius: 22px; background: var(--page); text-align: center; }
 .tk .tk-next-up h2 { margin-bottom: 6px; font-size: 1.4rem; line-height: 1.2; font-weight: 780; }
 .tk .tk-next-up h3 { margin: 18px 0 8px; font-weight: 700; }
+.tk .tk-next-up h2 { overflow-wrap: anywhere; }
 .tk-next-up p { color: var(--soft); }
+.tk-cheer + .tk-cheer { margin-top: 18px; }
+.tk .tk-cheer-big h2 { font-size: 2rem; line-height: 1.1; font-weight: 820; }
+.tk-cheer-year { padding: 34px 22px; border-radius: 22px; background: linear-gradient(170deg, #2b2684, #5448d8); color: #fff; }
+.tk .tk-cheer-year h2 { font-size: clamp(1.75rem, 6vw, 3rem); line-height: 1.05; font-weight: 850; }
+.tk .tk-cheer-year p { color: #fff; font-size: 1.2rem; }
 
 .tk-next-up .tk-remind { max-width: 24em; margin: 0 auto; text-align: left; }
 .tk .tk-next-up .tk-remind h3 { text-align: center; }
