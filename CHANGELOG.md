@@ -5,6 +5,15 @@ All notable changes to ChainOfDots will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] - 2026-12-30
+
+### Added
+- Pick the days of the week each habit is for. Days off don't break a chain, ticking one anyway counts as a bonus, statistics only count the chosen days, and reminders stay quiet when nothing is due. New days apply from today, so earlier chains stay as they were
+- JSON backups include the chosen days
+
+### Upgrading
+- Run `app/migrations/2026-12-30-habit-days.sql` before uploading
+
 ## [2.5.0] - 2026-12-30
 
 ### Changed

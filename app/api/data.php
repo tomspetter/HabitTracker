@@ -29,7 +29,7 @@ if ($action === 'load') {
 
         // Load habits for this user
         $stmt = $pdo->prepare("
-            SELECT id, name_encrypted, color, sort_order
+            SELECT id, name_encrypted, color, schedule, sort_order
             FROM habits
             WHERE user_id = :user_id
             ORDER BY sort_order ASC
@@ -54,7 +54,8 @@ if ($action === 'load') {
             $decryptedHabits[] = [
                 'id' => (string)$habit['id'],
                 'name' => $decryptedName,
-                'color' => $habit['color']
+                'color' => $habit['color'],
+                'schedule' => unpackSchedule($habit['schedule'])
             ];
         }
 
@@ -135,9 +136,10 @@ function applyChanges($pdo, $userId, $changes, $newIds) {
                 continue;
             }
             $pdo->prepare("
-                INSERT INTO habits (user_id, name_encrypted, color, sort_order)
-                SELECT ?, ?, ?, COALESCE(MAX(sort_order), -1) + 1 FROM habits WHERE user_id = ?
-            ")->execute([$userId, encryptHabitName($change['name'], $userId), $change['color'], $userId]);
+                INSERT INTO habits (user_id, name_encrypted, color, schedule, sort_order)
+                SELECT ?, ?, ?, ?, COALESCE(MAX(sort_order), -1) + 1 FROM habits WHERE user_id = ?
+            ")->execute([$userId, encryptHabitName($change['name'], $userId), $change['color'],
+                packSchedule(withDays(null, '', $change['days'] ?? EVERY_DAY)), $userId]);
             $own[] = $newIds[$change['habit']] = (string)$pdo->lastInsertId();
             continue;
         }
@@ -171,6 +173,13 @@ function applyChanges($pdo, $userId, $changes, $newIds) {
             if (isset($change['color'])) {
                 $pdo->prepare("UPDATE habits SET color = ? WHERE id = ? AND user_id = ?")
                     ->execute([$change['color'], $id, $userId]);
+            }
+            if (isset($change['days'])) {
+                $stmt = $pdo->prepare("SELECT schedule FROM habits WHERE id = ?");
+                $stmt->execute([$id]);
+                $schedule = withDays(unpackSchedule($stmt->fetchColumn()), $change['from'], $change['days']);
+                $pdo->prepare("UPDATE habits SET schedule = ? WHERE id = ? AND user_id = ?")
+                    ->execute([packSchedule($schedule), $id, $userId]);
             }
         } elseif ($type === 'delete') {
             // Its ticked days go too, through ON DELETE CASCADE
@@ -255,7 +264,7 @@ if ($action === 'export') {
 
         // Load habits
         $stmt = $pdo->prepare("
-            SELECT id, name_encrypted, color
+            SELECT id, name_encrypted, color, schedule
             FROM habits
             WHERE user_id = :user_id
             ORDER BY sort_order ASC
@@ -276,7 +285,8 @@ if ($action === 'export') {
             $decryptedHabits[] = [
                 'id' => (string)$habit['id'],
                 'name' => $decryptedName,
-                'color' => $habit['color']
+                'color' => $habit['color'],
+                'schedule' => unpackSchedule($habit['schedule'])
             ];
         }
 
@@ -420,8 +430,8 @@ if ($action === 'import') {
             // Insert imported habits with encryption
             $habitIdMap = [];
             $insertStmt = $pdo->prepare("
-                INSERT INTO habits (user_id, name_encrypted, color, sort_order)
-                VALUES (:user_id, :name_encrypted, :color, :sort_order)
+                INSERT INTO habits (user_id, name_encrypted, color, schedule, sort_order)
+                VALUES (:user_id, :name_encrypted, :color, :schedule, :sort_order)
             ");
 
             foreach ($importedData['habits'] as $index => $habit) {
@@ -436,6 +446,7 @@ if ($action === 'import') {
                     ':user_id' => $userId,
                     ':name_encrypted' => $encryptedName,
                     ':color' => $color,
+                    ':schedule' => packSchedule($habit['schedule'] ?? null),
                     ':sort_order' => $index
                 ]);
 

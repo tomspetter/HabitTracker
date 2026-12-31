@@ -25,7 +25,7 @@ const TopBar = ({ page, onNavigate, onLogout }) => (
 
 const Footer = () => (
     <footer className="tk-footer">
-        <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.5.0</span>
+        <span>Made by <a href="https://tomspetter.com/" target="_blank" rel="noopener">Tom Spetter</a>. Version 2.6.0</span>
         <span className="tk-links">
             <a href={`${SITE}privacy.html`}>Privacy</a>
             <a href={`${SITE}terms.html`}>Terms</a>
@@ -461,23 +461,57 @@ const longDay = (key) => formatDay(key, { weekday: 'long', month: 'long', day: '
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-// An unticked today doesn't break a streak until the day is over.
-const currentStreakOf = (days = {}, todayKey) => {
+// Which days of the week a habit is for, like "1111100", Monday first. Its schedule is
+// a list of [from, days], oldest first, so new days never alter the past. The first
+// "from" is empty: since forever. No schedule means every day. security.php has the
+// same rules.
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const EVERY_DAY = '1111111';
+
+const daysOn = (schedule, key) => (schedule || []).reduce((found, [from, days]) => (from <= key ? days : found), EVERY_DAY);
+
+const isDue = (habit, key) => !habit.schedule || daysOn(habit.schedule, key)[(new Date(`${key}T00:00:00Z`).getUTCDay() + 6) % 7] === '1';
+
+const withDays = (schedule, from, days) => {
+    const kept = (schedule || [['', EVERY_DAY]]).filter(([start]) => start < from);
+    if (kept.length && kept[kept.length - 1][1] === days) return kept;
+    return [...kept, [kept.length ? from : '', days]];
+};
+
+const nextDueDay = (habits, todayKey) => {
+    let key = addDays(todayKey, 1);
+    while (!habits.some(h => isDue(h, key))) key = addDays(key, 1);
+    return key;
+};
+
+// "tomorrow", or the name of the day
+const whenIs = (key, todayKey) => (key === addDays(todayKey, 1) ? 'tomorrow' : `on ${formatDay(key, { weekday: 'long' })}`);
+
+// A chain carries on over days off, and a tick on one counts as a bonus. An unticked
+// today doesn't break it until the day is over.
+const currentStreakOf = (habit, days = {}, todayKey) => {
     let key = days[todayKey] ? todayKey : addDays(todayKey, -1);
     let streak = 0;
-    while (days[key]) {
-        streak++;
+    while (days[key] || !isDue(habit, key)) {
+        if (days[key]) streak++;
         key = addDays(key, -1);
     }
     return streak;
 };
 
-const longestStreakOf = (days = {}, todayKey) => {
+// Whether nothing was missed between two ticked days
+const joins = (habit, from, to) => {
+    let key = addDays(from, 1);
+    while (key < to && !isDue(habit, key)) key = addDays(key, 1);
+    return key === to;
+};
+
+const longestStreakOf = (habit, days = {}, todayKey) => {
     let longest = 0;
     let run = 0;
     let previous = null;
     Object.keys(days).filter(key => days[key] && key <= todayKey).sort().forEach(key => {
-        run = previous && addDays(previous, 1) === key ? run + 1 : 1;
+        run = previous && joins(habit, previous, key) ? run + 1 : 1;
         longest = Math.max(longest, run);
         previous = key;
     });
@@ -522,15 +556,15 @@ const withColors = (habits) => {
 // tab that is behind can't undo what another device did.
 // ====================================================================
 const applyChanges = (start, changes) => changes.reduce(({ habits, habitData }, c) => {
-    if (c.type === 'add') return { habits: [...habits, { id: c.habit, name: c.name, color: c.color }], habitData };
+    if (c.type === 'add') return { habits: [...habits, { id: c.habit, name: c.name, color: c.color, schedule: c.days && withDays(null, '', c.days) }], habitData };
     if (c.type === 'order') {
         const place = (h) => (c.habits.includes(h.id) ? c.habits.indexOf(h.id) : c.habits.length);
         return { habits: [...habits].sort((a, b) => place(a) - place(b)), habitData };
     }
     if (!habits.some(h => h.id === c.habit)) return { habits, habitData }; // deleted elsewhere
     if (c.type === 'edit') {
-        const { type, habit, ...values } = c;
-        return { habits: habits.map(h => (h.id === habit ? { ...h, ...values } : h)), habitData };
+        const { type, habit, days, from, ...values } = c;
+        return { habits: habits.map(h => (h.id === habit ? { ...h, ...values, ...(days && { schedule: withDays(h.schedule, from, days) }) } : h)), habitData };
     }
     if (c.type === 'delete') {
         const { [c.habit]: gone, ...rest } = habitData;
@@ -540,17 +574,40 @@ const applyChanges = (start, changes) => changes.reduce(({ habits, habitData }, 
 }, start);
 
 // ====================================================================
+// DAYS OF THE WEEK
+// One dot per day, like a week of the year view. Days next to each other link up.
+// ====================================================================
+const DayPicker = ({ days, label, onChange }) => {
+    const [stuck, setStuck] = useState(false); // tried to turn off the only day
+    const toggle = (i) => {
+        const next = days.slice(0, i) + (days[i] === '1' ? '0' : '1') + days.slice(i + 1);
+        setStuck(!next.includes('1'));
+        if (next.includes('1')) onChange(next);
+    };
+    return (
+        <div className="tk-week">
+            <div role="group" aria-label={label}>
+                {WEEKDAYS.map((name, i) => (
+                    <button key={name} type="button" className={days[i] === '1' && days[i + 1] === '1' ? 'tk-week-next' : undefined} aria-label={name} aria-pressed={days[i] === '1'} onClick={() => toggle(i)}><span aria-hidden="true">{name[0]}</span><i /></button>
+                ))}
+            </div>
+            <p className="tk-hint" role="status">{stuck && 'A habit needs at least one day.'}</p>
+        </div>
+    );
+};
+
+// ====================================================================
 // ADD / EDIT HABITS
 // Works on a draft: nothing changes until the person saves.
 // ====================================================================
-const HabitDialog = ({ mode, habits, habitData, onSave, onClose }) => {
+const HabitDialog = ({ mode, habits, habitData, todayKey, onSave, onClose }) => {
     const dialogRef = useDialog();
     const adding = mode === 'add';
     const before = React.useRef(habits).current; // the list may refresh while this is open
     const [draft, setDraft] = useState(() => {
-        if (!adding) return habits.map(h => ({ ...h }));
+        if (!adding) return habits.map(h => ({ ...h, days: daysOn(h.schedule, todayKey) }));
         const free = HABIT_COLORS.find(c => !habits.some(h => h.color === c.value)) || HABIT_COLORS[0];
-        return [{ id: newHabitId(), name: '', color: free.value }];
+        return [{ id: newHabitId(), name: '', color: free.value, days: EVERY_DAY }];
     });
     const [paletteFor, setPaletteFor] = useState(adding ? draft[0].id : null);
     const [showErrors, setShowErrors] = useState(false);
@@ -594,7 +651,7 @@ const HabitDialog = ({ mode, habits, habitData, onSave, onClose }) => {
             return;
         }
         if (adding) {
-            onSave(kept.map(h => ({ type: 'add', habit: h.id, name: h.name.trim(), color: h.color })));
+            onSave(kept.map(h => ({ type: 'add', habit: h.id, name: h.name.trim(), color: h.color, days: h.days })));
             return;
         }
         // Only what was changed here, so edits from another device are left alone
@@ -604,6 +661,12 @@ const HabitDialog = ({ mode, habits, habitData, onSave, onClose }) => {
             const values = {};
             if (h.name.trim() !== old.name) values.name = h.name.trim();
             if (h.color !== old.color) values.color = h.color;
+            if (h.days !== daysOn(old.schedule, todayKey)) {
+                values.days = h.days;
+                // From today on, or from the start if there is no past to protect
+                const ticks = habitData[h.id] || {};
+                values.from = Object.keys(ticks).some(key => ticks[key] && key < todayKey) ? todayKey : '';
+            }
             if (Object.keys(values).length > 0) changes.push({ type: 'edit', habit: h.id, ...values });
         });
         const order = kept.map(h => h.id);
@@ -640,7 +703,7 @@ const HabitDialog = ({ mode, habits, habitData, onSave, onClose }) => {
                                     <button type="button" className="tk-swatch" aria-expanded={paletteFor === h.id} aria-label={`Change color of ${label}, now ${colorName}`} onClick={() => setPaletteFor(paletteFor === h.id ? null : h.id)} />
                                 )}
                                 <div className="tk-field">
-                                    <label htmlFor={`tk-name-${h.id}`} className={adding ? '' : 'tk-hidden'}>{adding ? 'What do you want to do every day?' : `Name of habit ${index + 1}`}</label>
+                                    <label htmlFor={`tk-name-${h.id}`} className={adding ? '' : 'tk-hidden'}>{adding ? 'What do you want to do?' : `Name of habit ${index + 1}`}</label>
                                     <input id={`tk-name-${h.id}`} type="text" value={h.name} maxLength={60} autoFocus={adding} autoComplete="off" aria-invalid={invalid} aria-describedby={invalid ? `tk-error-${h.id}` : undefined} onChange={(e) => update(h.id, { name: e.target.value })} />
                                     {invalid && <p id={`tk-error-${h.id}`} className="tk-error">Give this habit a name.</p>}
                                 </div>
@@ -658,10 +721,13 @@ const HabitDialog = ({ mode, habits, habitData, onSave, onClose }) => {
                                         ))}
                                     </div>
                                 )}
+                                {adding && <p className="tk-week-title">Which days?</p>}
+                                <DayPicker days={h.days} label={`Days for ${label}`} onChange={(days) => update(h.id, { days })} />
                             </li>
                         );
                     })}
                 </ul>
+                {!adding && <p className="tk-hint">Days off don’t break a chain. Changing the days doesn’t alter the days before today.</p>}
                 <p className="tk-hidden" role="status">{said}</p>
                 <div className="tk-dialog-actions">
                     <button type="button" className="tk-btn tk-line" onClick={onClose}>Cancel</button>
@@ -843,30 +909,36 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
         hadHabits.current = habits.length > 0;
     }, [habits.length > 0, loadState]);
 
+    // A day off only counts if it was ticked anyway
+    const counted = (key) => habits.filter(h => isDue(h, key) || done(h, key));
+    const total = counted(day).length;
     const doneCount = habits.filter(h => done(h, day)).length;
-    const left = habits.length - doneCount;
-    const status = !isToday
-        ? `${doneCount} of ${plural(habits.length, 'habit')} done.`
-        : !left ? 'All linked up. See you tomorrow!'
-        : habits.length === 1 ? '1 habit left today' : `${left} of ${habits.length} habits left today`;
+    const left = total - doneCount;
+    const next = habits.length ? whenIs(nextDueDay(habits, todayKey), todayKey) : '';
+    const status = !total ? (isToday ? `A day off. See you ${next}!` : 'A day off.')
+        : !isToday ? `${doneCount} of ${plural(total, 'habit')} done.`
+        : !left ? `All linked up. See you ${next}!`
+        : total === 1 ? '1 habit left today' : `${left} of ${total} habits left today`;
 
     const streakText = (habit) => {
-        const n = currentStreakOf(habitData[habit.id], todayKey);
+        const n = currentStreakOf(habit, habitData[habit.id], todayKey);
+        if (isToday && !isDue(habit, day) && !done(habit, day)) return n ? `Day off, ${n} in a row` : 'Day off';
+        if (n > 1 && habit.schedule) return `${n} in a row`; // not always days in a row
         return !n ? 'Start a new chain today' : n === 1 ? '1 day so far' : `${n} days in a row`;
     };
 
     const wheel = (key) => {
         const slice = 100 / habits.length;
-        return `conic-gradient(${habits.map((h, i) => `${done(h, key) ? h.color : 'var(--empty)'} ${i * slice}% ${(i + 1) * slice}%`).join(', ')})`;
+        return `conic-gradient(${habits.map((h, i) => `${done(h, key) ? h.color : isDue(h, key) ? 'var(--empty)' : 'var(--rest)'} ${i * slice}% ${(i + 1) * slice}%`).join(', ')})`;
     };
 
     const summary = () => {
         const lastYear = Array.from({ length: 365 }, (_, i) => addDays(todayKey, -i));
         if (picked) {
             const total = lastYear.filter(key => done(picked, key)).length;
-            return `${picked.name}: ${plural(total, 'day')} in the last year. Longest chain, ${plural(longestStreakOf(habitData[picked.id], todayKey), 'day')}.`;
+            return `${picked.name}: ${plural(total, 'day')} in the last year. Longest chain, ${plural(longestStreakOf(picked, habitData[picked.id], todayKey), 'day')}.`;
         }
-        const full = lastYear.filter(key => habits.every(h => done(h, key))).length;
+        const full = lastYear.filter(key => counted(key).length > 0 && counted(key).every(h => done(h, key))).length;
         return `${plural(full, 'day')} in the last year with every habit done.`;
     };
 
@@ -900,22 +972,38 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
         }
     };
 
+    // Days in a chain: ticked, or off with a ticked day on both sides
+    const inChain = (habit, key) => {
+        if (done(habit, key)) return true;
+        let before = key;
+        let after = key;
+        while (!done(habit, before) && !isDue(habit, before)) before = addDays(before, -1);
+        while (!done(habit, after) && !isDue(habit, after) && after < todayKey) after = addDays(after, 1);
+        return done(habit, before) && done(habit, after);
+    };
+
     const dayButton = ({ key, left: atLeft, right: atRight }, lead, index) => {
         const place = index === 0 ? { gridColumnStart: lead + 1 } : {};
         if (key > todayKey) return <span key={key} className="tk-day tk-off" style={place} />;
         const on = picked && done(picked, key);
         const names = ['tk-day'];
-        if (on && key < todayKey && done(picked, addDays(key, 1))) names.push(atRight ? 'tk-next tk-end' : 'tk-next');
-        if (picked && !on) names.push('tk-miss');
-        if (on && atLeft && done(picked, addDays(key, -1))) names.push('tk-prev');
-        const what = picked ? (on ? 'done' : 'not done') : `${habits.filter(h => done(h, key)).length} of ${habits.length} done`;
+        const linked = picked && inChain(picked, key);
+        if (linked && key < todayKey && inChain(picked, addDays(key, 1))) {
+            names.push(atRight ? 'tk-next tk-end' : 'tk-next');
+            if (!on || !done(picked, addDays(key, 1))) names.push('tk-thin');
+        }
+        if (linked && atLeft && inChain(picked, addDays(key, -1))) names.push(on && done(picked, addDays(key, -1)) ? 'tk-prev' : 'tk-prev tk-thin-prev');
+        if (picked && !on) names.push(linked ? 'tk-over' : isDue(picked, key) ? 'tk-miss' : 'tk-miss tk-rest');
+        const expected = counted(key).length;
+        const what = picked ? (on ? 'done' : isDue(picked, key) ? 'not done' : 'day off')
+            : expected ? `${habits.filter(h => done(h, key)).length} of ${expected} done` : 'day off';
         return (
             <button
                 key={key}
                 type="button"
                 data-day={key}
                 className={names.join(' ')}
-                style={{ ...place, '--fill': picked ? (on ? picked.color : 'var(--empty)') : wheel(key) }}
+                style={{ ...place, '--fill': picked ? (linked ? picked.color : 'var(--empty)') : wheel(key) }}
                 tabIndex={key === (focusKey || day) ? 0 : -1}
                 aria-pressed={key === day}
                 aria-label={`${longDay(key)}, ${what}`}
@@ -962,7 +1050,7 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                                         const next = habits[i + 1];
                                         return (
                                             <li key={habit.id} className={on && next && done(next, day) ? 'tk-linked' : ''} style={{ '--c': habit.color, '--next': next ? next.color : habit.color }}>
-                                                <button type="button" className="tk-dab" aria-pressed={on} aria-label={`${habit.name}, done ${isToday ? 'today' : longDay(day)}`} onClick={() => onToggle(habit.id, day)}>
+                                                <button type="button" className={`tk-dab${isDue(habit, day) ? '' : ' tk-dab-off'}`} aria-pressed={on} aria-label={`${habit.name}, done ${isToday ? 'today' : longDay(day)}`} onClick={() => onToggle(habit.id, day)}>
                                                     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 17l7 7L26 9" /></svg>
                                                 </button>
                                                 <h2>{habit.name}</h2>
@@ -976,7 +1064,7 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                                         {firstTickToday && (
                                             <React.Fragment>
                                                 <h2>That’s your first dot!</h2>
-                                                <p>Come back tomorrow to link the next one. Did it yesterday too? Pick that day in the year below and tick it.</p>
+                                                <p>Come back {next} to link the next one. Did it yesterday too? Pick that day in the year below and tick it.</p>
                                             </React.Fragment>
                                         )}
                                     </div>
@@ -1030,6 +1118,7 @@ const Tracker = ({ csrfToken, habits, habitData, loadState, saveProblem, onToggl
                     mode={dialog}
                     habits={habits}
                     habitData={habitData}
+                    todayKey={todayKey}
                     onClose={() => setDialog(null)}
                     onSave={(changes) => { onSaveHabits(changes); setDialog(null); }}
                 />
@@ -1049,19 +1138,23 @@ const Statistics = ({ habits, habitData, loadState, onRetryLoad, onNavigate, onL
     const keys = Array.from({ length }, (_, i) => addDays(todayKey, -i)); // today counts as one of the days
     const rows = habits.map(h => {
         const days = habitData[h.id] || {};
-        const done = keys.filter(key => days[key]).length;
+        const due = keys.filter(key => isDue(h, key));
+        const done = due.filter(key => days[key]).length;
         return {
-            ...h, done,
-            percent: Math.round(done / length * 100),
-            current: currentStreakOf(days, todayKey),
-            longest: longestStreakOf(days, todayKey),
+            ...h, done, due: due.length,
+            share: due.length ? done / due.length : 0,
+            extra: keys.filter(key => days[key]).length - done, // ticked on days off
+            current: currentStreakOf(h, days, todayKey),
+            longest: longestStreakOf(h, days, todayKey),
             total: Object.values(days).filter(Boolean).length,
         };
     });
     const done = rows.reduce((sum, r) => sum + r.done, 0);
-    const percent = rows.length ? Math.round(done / (rows.length * length) * 100) : 0;
-    const top = Math.max(0, ...rows.map(r => r.done));
-    const strongest = rows.filter(r => r.done === top);
+    const extra = rows.reduce((sum, r) => sum + r.extra, 0);
+    const due = rows.reduce((sum, r) => sum + r.due, 0);
+    const percent = due ? Math.round(done / due * 100) : 0;
+    const top = Math.max(0, ...rows.map(r => r.share));
+    const strongest = rows.filter(r => r.share === top);
     const ready = loadState === 'ready';
 
     return (
@@ -1072,7 +1165,7 @@ const Statistics = ({ habits, habitData, loadState, onRetryLoad, onNavigate, onL
                     <h1 tabIndex={-1}>{length === 365 ? 'Your last year' : `Your last ${length} days`}</h1>
                     {ready && rows.length > 0 && (
                         <p aria-live="polite">
-                            {plural(done, 'dot')} filled in, {percent}% of what you set out to do.
+                            {plural(done + extra, 'dot')} filled in, {percent}% of what you set out to do.
                             {rows.length > 1 && top > 0 && strongest.length === 1 && ` ${strongest[0].name} is your strongest.`}
                         </p>
                     )}
@@ -1093,10 +1186,10 @@ const Statistics = ({ habits, habitData, loadState, onRetryLoad, onNavigate, onL
                         <ul className="tk-bars">
                             {rows.map(r => (
                                 <li key={r.id} style={{ '--c': r.color }}>
-                                    <div className="tk-bar-top"><h2>{r.name}</h2><strong>{r.percent}%</strong></div>
-                                    <div className="tk-bar"><i style={{ width: `${r.percent}%` }} /></div>
+                                    <div className="tk-bar-top"><h2>{r.name}</h2><strong>{Math.round(r.share * 100)}%</strong></div>
+                                    <div className="tk-bar"><i style={{ width: `${r.share * 100}%` }} /></div>
                                     <dl>
-                                        <div><dt>Done</dt><dd>{r.done} of {length} days</dd></div>
+                                        <div><dt>Done</dt><dd>{r.done} of {plural(r.due, 'day')}{r.extra > 0 && `, plus ${r.extra}`}</dd></div>
                                         <div><dt>Current chain</dt><dd>{plural(r.current, 'day')}</dd></div>
                                         <div><dt>Longest chain</dt><dd>{plural(r.longest, 'day')}</dd></div>
                                         <div><dt>All time</dt><dd>{plural(r.total, 'day')}</dd></div>
@@ -1315,7 +1408,7 @@ const Settings = ({ email, kept, onKept, csrfToken, habits, habitData, loadState
                     <div><h2>Your data</h2></div>
                     <div>
                         <h3>Download a copy</h3>
-                        <p>JSON keeps everything, including colors, so it’s the best backup. CSV opens in a spreadsheet.</p>
+                        <p>JSON keeps everything, including colors and chosen days, so it’s the best backup. CSV opens in a spreadsheet.</p>
                         <div className="tk-row">
                             <button type="button" className="tk-btn" onClick={() => download('json')}>Download JSON</button>
                             <button type="button" className="tk-btn tk-line" onClick={() => download('csv')}>Download CSV</button>

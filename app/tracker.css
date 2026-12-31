@@ -2,7 +2,7 @@
 @font-face { font-family: Gabarito; src: url(fonts/gabarito.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
 
 .tk {
-  --page: #fafaff; --card: #fff; --ink: #1d1a4b; --soft: #55548a; --empty: #e8eaf6; --line: #dcdef0; --brand: #ff9627; --danger: #b3261e;
+  --page: #fafaff; --card: #fff; --ink: #1d1a4b; --soft: #55548a; --empty: #e8eaf6; --rest: #f3f4fc; --line: #dcdef0; --brand: #ff9627; --danger: #b3261e;
   --glow: radial-gradient(75% 80% at 100% 100%, #a9a4ff 0%, #a9a4ff00 75%), radial-gradient(70% 70% at 0% 100%, #6f7dff 0%, #6f7dff00 75%), linear-gradient(170deg, #2b2684 0%, #4038b4 45%, #6a62e6 100%);
   /* Link shapes, used as masks: they flare where they meet a dot. */
   --neck: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -100 227.0 200' preserveAspectRatio='none'%3E%3Cpath d='M93.8 -34.7A21.0 21.0 0 0 0 113.5 -21.0A21.0 21.0 0 0 0 133.2 -34.7L133.2 34.7A21.0 21.0 0 0 0 113.5 21.0A21.0 21.0 0 0 0 93.8 34.7Z'/%3E%3C/svg%3E");
@@ -67,6 +67,8 @@
 @container (max-width: 233px) { .tk-dabs li.tk-linked::before { -webkit-mask-image: var(--neck-close); mask-image: var(--neck-close); } }
 .tk .tk-dab { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 200px; max-width: 86%; aspect-ratio: 1; padding: 0; border: 14px solid var(--c); border-radius: 50%; background: var(--card); vertical-align: top; }
 .tk-dab[aria-pressed=false] { box-shadow: 0 0 0 2px var(--ink); } /* pale colours need an edge */
+.tk .tk-dab-off[aria-pressed=false] { border-color: var(--empty); box-shadow: 0 0 0 1.5px #8a89b5; } /* a day off is quieter */
+.tk-dab-off[aria-pressed=false] svg { visibility: hidden; }
 .tk-dab::before { content: ''; grid-area: 1/1; width: 100%; height: 100%; border-radius: 50%; background: var(--c); transform: scale(0); transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); }
 @media (hover: hover) { .tk-dab:hover::before { transform: scale(.25); } }
 .tk-dab[aria-pressed=true]::before { transform: scale(1.04); }
@@ -115,6 +117,10 @@
 /* With one habit showing, missed days are small, so ticked days stand out by size too. */
 .tk .tk-miss { background: none; }
 .tk-miss::before { content: ''; z-index: 0; inset: 32%; height: auto; border-radius: 50%; background: #8a89b5; -webkit-mask: none; mask: none; }
+/* A day off is smaller still. Inside a chain, a thin line runs over it. */
+.tk-rest::before { inset: 40%; background: #b9b9d8; }
+.tk .tk-over { background: none; }
+.tk .tk-thin::before, .tk .tk-thin-prev::after { top: 41%; height: 18%; -webkit-mask: none; mask: none; }
 /* A stub at a week or month edge shows the chain carries on. */
 .tk-next.tk-end::before { --shape: var(--stub-r); width: calc(50% + var(--stub)); }
 .tk-prev::after { --shape: var(--stub-l); content: ''; right: 50%; width: calc(50% + var(--stub)); transform-origin: right; animation: tk-link .3s ease-out; }
@@ -149,6 +155,20 @@
 .tk-palette { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 12px; padding: 6px 4px 8px; }
 .tk .tk-palette button { width: 40px; height: 40px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--c); }
 .tk .tk-palette [aria-pressed=true] { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ink); }
+/* The week: a dot per day. Chosen days are filled, and link up side by side. */
+.tk-week { flex-basis: 100%; }
+.tk-week > div { display: grid; grid-template-columns: repeat(7, minmax(0, 52px)); }
+.tk .tk-week button { position: relative; display: grid; justify-items: center; gap: 4px; padding: 4px 0 8px; border-radius: 10px; isolation: isolate; }
+.tk-week span { color: var(--soft); font-size: .95rem; line-height: 1.2; }
+.tk .tk-week [aria-pressed=true] span { color: var(--ink); font-weight: 700; }
+.tk-week i { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(#8a89b5 5px, #8a89b500 5.5px); box-shadow: inset 0 0 0 1.5px var(--line); }
+.tk-week [aria-pressed=true] i { background: var(--c); box-shadow: none; }
+.tk-week .tk-week-next::after { content: ''; position: absolute; z-index: -1; left: calc(50% + 11px); bottom: 18px; width: calc(100% - 22px); height: 10px; background: var(--c); }
+@media (hover: hover) { .tk .tk-week button:hover { background: var(--page); } }
+.tk .tk-week p { margin: 0; }
+.tk .tk-week p:not(:empty) { margin-top: 4px; }
+.tk .tk-week-title { flex-basis: 100%; margin-top: 8px; color: var(--soft); }
+.tk-rows + .tk-hint { margin-top: 18px; }
 .tk-removed { justify-content: space-between; padding: 14px 16px; border-radius: 16px; background: #fdeceb; }
 .tk-removed p { flex: 1 1 220px; overflow-wrap: anywhere; }
 .tk-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 28px; }
@@ -267,7 +287,7 @@
   .tk-dab[aria-pressed=true] svg { stroke: HighlightText; }
   .tk-dab[aria-pressed=false] svg { stroke: GrayText; }
   .tk-tools svg { stroke: currentColor; }
-  .tk-day, .tk-swatch, .tk-palette button, .tk-pick button::before, .tk-bar, .tk-bar i, .tk-steps i { forced-color-adjust: none; }
+  .tk-week i, .tk-week-next::after, .tk-day, .tk-swatch, .tk-palette button, .tk-pick button::before, .tk-bar, .tk-bar i, .tk-steps i { forced-color-adjust: none; }
   .tk .tk-day[aria-pressed=true], .tk .tk-day:focus-visible, .tk .tk-palette [aria-pressed=true] { outline: 3px solid CanvasText; outline-offset: 2px; }
   .tk .tk-day:focus-visible { outline-color: Highlight; }
   .tk-miss::before { background: GrayText; }

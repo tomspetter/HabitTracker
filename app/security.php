@@ -371,6 +371,69 @@ function habitColorProblem($color) {
     return is_string($color) && preg_match('/^(#[0-9a-f]{3,8}|[a-z]{1,20})$/iD', $color) ? null : 'Invalid color value';
 }
 
+// The days of the week a habit is for are written like "1111100", Monday first. A habit's
+// schedule is a list of [from, days], oldest first, so a change never alters the days
+// before it. The first one's "from" is empty: since forever. No schedule means every day.
+const EVERY_DAY = '1111111';
+
+function habitDaysProblem($days) {
+    return is_string($days) && preg_match('/^(?=.*1)[01]{7}$/D', $days) ? null : 'Invalid days';
+}
+
+function scheduleProblem($schedule) {
+    if ($schedule === null) {
+        return null;
+    }
+    if (!is_array($schedule) || !$schedule || count($schedule) > MAX_SCHEDULE) {
+        return 'Invalid days';
+    }
+    $last = null;
+    foreach (array_values($schedule) as $part) {
+        $from = is_array($part) ? ($part[0] ?? null) : null;
+        if (!is_string($from) || habitDaysProblem($part[1] ?? null)
+            || ($last === null ? $from !== '' : dateProblem($from) || $from <= $last)) {
+            return 'Invalid days';
+        }
+        $last = $from;
+    }
+    return null;
+}
+
+/** The schedule after choosing new days from a date on, or from the start if that is ''. */
+function withDays($schedule, $from, $days) {
+    $schedule = array_values(array_filter($schedule ?: [['', EVERY_DAY]], function ($part) use ($from) {
+        return $part[0] < $from;
+    }));
+    if (!$schedule || end($schedule)[1] !== $days) {
+        $schedule[] = [$schedule ? $from : '', $days];
+    }
+    if (count($schedule) > MAX_SCHEDULE) { // years of changes: let go of the oldest
+        $schedule = array_slice($schedule, -MAX_SCHEDULE);
+        $schedule[0][0] = '';
+    }
+    return $schedule;
+}
+
+function isDueOn($schedule, $date) {
+    $days = EVERY_DAY;
+    foreach ($schedule ?: [] as $part) {
+        if ($part[0] <= $date) {
+            $days = $part[1];
+        }
+    }
+    return $days[(int)date('N', strtotime($date)) - 1] === '1';
+}
+
+/** To and from the database, where every day is NULL. */
+function packSchedule($schedule) {
+    return !$schedule || (count($schedule) === 1 && $schedule[0][1] === EVERY_DAY) ? null
+        : json_encode(array_map(function ($part) { return [$part[0], $part[1]]; }, array_values($schedule)));
+}
+
+function unpackSchedule($stored) {
+    return $stored === null ? null : json_decode($stored, true);
+}
+
 function dateProblem($date) {
     return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', (string)$date, $d) && checkdate((int)$d[2], (int)$d[3], (int)$d[1])
         ? null : 'Invalid date';
@@ -404,10 +467,15 @@ function changesProblem($changes) {
         } elseif ($type === 'add') {
             // Made up by the browser, and never mistaken for a real ID
             $problem = strpos((string)$habit, 'new-') !== 0 ? 'Invalid data format'
-                : (habitNameProblem($change['name'] ?? null) ?: habitColorProblem($change['color'] ?? null));
+                : (habitNameProblem($change['name'] ?? null) ?: habitColorProblem($change['color'] ?? null)
+                    ?: (isset($change['days']) ? habitDaysProblem($change['days']) : null));
         } elseif ($type === 'edit') {
             $problem = (isset($change['name']) ? habitNameProblem($change['name']) : null)
-                ?: (isset($change['color']) ? habitColorProblem($change['color']) : null);
+                ?: (isset($change['color']) ? habitColorProblem($change['color']) : null)
+                ?: (isset($change['days']) ? habitDaysProblem($change['days']) : null);
+            if (!$problem && isset($change['days']) && ($change['from'] ?? null) !== '') {
+                $problem = is_string($change['from'] ?? null) ? dateProblem($change['from']) : 'Invalid date';
+            }
         } elseif ($type !== 'delete') {
             $problem = 'Invalid data format';
         }
@@ -430,7 +498,8 @@ function habitDataProblem($habits, $habitData) {
         if (!is_array($habit) || !isset($habit['id']) || !is_scalar($habit['id'])) {
             return 'Invalid data format';
         }
-        if ($problem = habitNameProblem($habit['name'] ?? null) ?: habitColorProblem($habit['color'] ?? 'blue')) {
+        if ($problem = habitNameProblem($habit['name'] ?? null) ?: habitColorProblem($habit['color'] ?? 'blue')
+            ?: scheduleProblem($habit['schedule'] ?? null)) {
             return $problem;
         }
     }

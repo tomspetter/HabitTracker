@@ -1,6 +1,6 @@
 # Security Policy
 
-This describes ChainOfDots 2.5.0, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
+This describes ChainOfDots 2.6.0, as it runs at [app.chainofdots.com](https://app.chainofdots.com/) and in this repository. If you host your own copy, see [Hosting it yourself](#hosting-it-yourself): some protections depend on how your server is set up.
 
 ## Reporting a Vulnerability
 
@@ -32,7 +32,7 @@ See [Upgrading from 1.x](#upgrading-from-1x) and the [changelog](../CHANGELOG.md
 | Passwords | Hashed (bcrypt) |
 | Emails and IP addresses used for rate limits | Hashed (HMAC-SHA256) |
 | Account email addresses | Plain text, needed for log in and email |
-| Dates, colors and habit order | Plain text |
+| Dates, colors, chosen days of the week and habit order | Plain text |
 | Sign-up date, and the day the account was last used | Plain text |
 | Devices kept logged in | Hashed (SHA-256) |
 | Reminder hour and time zone, for people who turned reminders on | Plain text |

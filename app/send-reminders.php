@@ -62,7 +62,7 @@ $failures = 0;
 
 $claim = $pdo->prepare("UPDATE reminders SET last_day = :day WHERE user_id = :id AND hour = :hour AND timezone = :zone AND (last_day IS NULL OR last_day < :before)");
 $undone = $pdo->prepare("
-    SELECT COUNT(*) FROM habits h
+    SELECT h.schedule FROM habits h
     LEFT JOIN habit_entries e ON e.habit_id = h.id AND e.date = ? AND e.completed = 1
     WHERE h.user_id = ? AND e.id IS NULL
 ");
@@ -96,8 +96,11 @@ foreach ($pdo->query("SELECT DISTINCT timezone FROM reminders")->fetchAll(PDO::F
             continue;
         }
         $undone->execute([$today, $row['user_id']]);
-        if ((int)$undone->fetchColumn() === 0) {
-            continue; // all ticked, or no habits
+        $due = array_filter($undone->fetchAll(PDO::FETCH_COLUMN), function ($schedule) use ($today) {
+            return isDueOn(unpackSchedule($schedule), $today);
+        });
+        if (!$due) {
+            continue; // all ticked, a day off, or no habits
         }
 
         $result = sendReminderEmail($row['email'], $row['stop_token']);

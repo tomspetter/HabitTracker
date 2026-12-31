@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS habits (
     user_id INT NOT NULL,
     name_encrypted TEXT NOT NULL,  -- Encrypted habit name (base64 encoded with IV)
     color VARCHAR(20) NOT NULL,    -- Color code (e.g., 'red', 'blue', '#FF5733')
+    schedule TEXT NULL,            -- Days of the week it is for, as JSON (see security.php). NULL means every day
     sort_order INT DEFAULT 0,      -- Order for displaying habits (0-5 for 6 habits max)
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
